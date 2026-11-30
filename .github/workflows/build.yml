@@ -23,17 +23,16 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Configurar Gradle 8.7
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
+      - name: Instalar Android SDK Build-Tools 33.0.2
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "build-tools;33.0.2" "platforms;android-33"
 
       - name: Preparar e compilar APK
         run: |
           npm install -g cordova@12
           rm -rf platforms plugins package.json
           cordova platform add android@12.0.1 --no-telemetry
-          cordova build android --debug --no-telemetry -- --gradleArg=-Dorg.gradle.jvmargs=-Xmx2048m
+          cordova build android --debug --no-telemetry
 
       - name: Disponibilizar APK
         uses: actions/upload-artifact@v5
