@@ -1,1 +1,211 @@
 
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PDF Viewer Pro AcusticaSon</title>
+  <script src="pdf.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: sans-serif; margin: 0; background: #e9ecef; color: #222; text-align: center; }
+    body.noite { background: #121212; color: #eee; }
+    .topo { background: #1976d2; color: #fff; padding: 10px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10; }
+    body.noite .topo { background: #1f1f1f; }
+    button { background: #fff; color: #1976d2; border: none; padding: 8px 11px; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 13px; }
+    .azul { background: #1976d2; color: #fff; }
+    .verde { background: #2e7d32; color: #fff; }
+    #barra { display: none; background: #fff; padding: 8px; margin: 8px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
+    body.noite #barra { background: #1e1e1e; }
+    .linha { margin: 6px 0; display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; align-items: center; }
+    input[type="number"] { width: 52px; padding: 6px; text-align: center; border-radius: 4px; border: 1px solid #ccc; }
+    #aviso { margin: 12px; padding: 10px; background: #fff3cd; color: #856404; border-radius: 6px; font-size: 13px; }
+    #caixaCanvas { overflow-x: auto; padding: 5px; }
+    canvas { display: block; margin: 0 auto; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.2); }
+    body.noite canvas { filter: invert(0.88) hue-rotate(180deg); }
+
+    body.tela-cheia .topo,
+    body.tela-cheia #barra { display: none !important; }
+    body.tela-cheia #caixaCanvas { padding: 0; }
+  </style>
+</head>
+<body>
+
+  <div class="topo">
+    <span id="titulo" style="font-weight:bold; font-size:13px; max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Leitor PDF</span>
+    <div>
+      <button type="button" id="btnAbrir">Abrir PDF</button>
+      <button type="button" id="btnNoite">Noite</button>
+    </div>
+  </div>
+
+  <input type="file" id="seletor" accept="application/pdf" hidden>
+  <div id="aviso">Aguardando...</div>
+
+  <div id="barra">
+    <div class="linha">
+      <button type="button" class="azul" id="ant">Ant.</button>
+      <span id="pagInfo" style="font-weight:bold;">1 / 1</span>
+      <button type="button" class="azul" id="prox">Prox.</button>
+      <input type="number" id="numPag" min="1" placeholder="Pag">
+      <button type="button" class="azul" id="ir">Ir</button>
+    </div>
+    <div class="linha">
+      <button type="button" class="azul" id="zMenos">Zoom -</button>
+      <span id="zInfo">100%</span>
+      <button type="button" class="azul" id="zMais">Zoom +</button>
+      <button type="button" class="azul" id="ajustar">Ajustar Tela</button>
+      <button type="button" class="azul" id="girar">Girar</button>
+    </div>
+    <div class="linha" style="border-top: 1px solid #ddd; padding-top: 6px;">
+      <label for="velRolar" style="font-size:13px; font-weight:bold;">Velocidade (1-10):</label>
+      <input type="number" id="velRolar" min="1" max="10" value="2">
+      <button type="button" class="verde" id="btnRolar">▶ Rolar (Tela Cheia)</button>
+    </div>
+  </div>
+
+  <div id="caixaCanvas"><canvas id="folha"></canvas></div>
+
+  <script>
+    var aviso = document.getElementById("aviso");
+    var pdfDoc = null, pag = 1, escala = 1.2, angulo = 0, nomeArq = "";
+    var canvas = document.getElementById("folha"), ctx = canvas.getContext("2d");
+    var caixa = document.getElementById("caixaCanvas"), seletor = document.getElementById("seletor");
+    var timerRolar = null, trocandoPagina = false, acumuladorScroll = 0;
+
+    if (typeof pdfjsLib === "undefined") {
+      aviso.textContent = "ERRO: pdf.js nao encontrado na pasta.";
+    } else {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "pdf.worker.js";
+      aviso.textContent = "Pronto! Clique em Abrir PDF.";
+    }
+
+    document.getElementById("btnNoite").onclick = function() { document.body.classList.toggle("noite"); };
+    document.getElementById("btnAbrir").onclick = function() { pararRolagem(); seletor.click(); };
+
+    seletor.onchange = function() {
+      var arq = seletor.files.item(0);
+      if (!arq) return;
+      aviso.textContent = "Carregando " + arq.name + "...";
+      nomeArq = arq.name;
+      document.getElementById("titulo").textContent = nomeArq;
+      var leitor = new FileReader();
+      leitor.onload = function(e) {
+        pdfjsLib.getDocument(new Uint8Array(e.target.result)).promise.then(function(pdf) {
+          pdfDoc = pdf; angulo = 0; escala = 1.2;
+          var salva = localStorage.getItem("p_" + nomeArq);
+          pag = (salva && parseInt(salva, 10) <= pdf.numPages) ? parseInt(salva, 10) : 1;
+          aviso.style.display = "none";
+          document.getElementById("barra").style.display = "block";
+          desenhar(pag);
+        }).catch(function(err) { aviso.textContent = "Erro: " + err.message; });
+      };
+      leitor.readAsArrayBuffer(arq);
+    };
+
+    function desenhar(n, callback) {
+      if (!pdfDoc) return;
+      pdfDoc.getPage(n).then(function(pagina) {
+        var vp = pagina.getViewport({ scale: escala, rotation: angulo });
+        canvas.height = vp.height; canvas.width = vp.width;
+        pagina.render({ canvasContext: ctx, viewport: vp }).promise.then(function() {
+          document.getElementById("pagInfo").textContent = n + " / " + pdfDoc.numPages;
+          document.getElementById("zInfo").textContent = Math.round((escala / 1.2) * 100) + "%";
+          try { localStorage.setItem("p_" + nomeArq, n); } catch (e) {}
+          if (callback) callback();
+        });
+      });
+    }
+
+    // Rolagem Suave e Mais Lenta (1 a 10)
+    document.getElementById("btnRolar").onclick = function() {
+      if (!pdfDoc) return;
+      var vel = parseInt(document.getElementById("velRolar").value, 10);
+      if (!vel || vel < 1) vel = 1;
+      if (vel > 10) vel = 10;
+
+      document.body.classList.add("tela-cheia");
+      acumuladorScroll = 0;
+      if (timerRolar) clearInterval(timerRolar);
+
+      // Passo fracionado: velocidade 1 anda 0.4px a cada 50ms (~8px/seg)
+      var passo = vel * 0.4;
+
+      timerRolar = setInterval(function() {
+        if (trocandoPagina) return;
+        var posAtual = window.pageYOffset || document.documentElement.scrollTop;
+        var alturaVisivel = window.innerHeight;
+        var alturaTotal = document.documentElement.scrollHeight;
+
+        if (posAtual + alturaVisivel >= alturaTotal - 2) {
+          if (pag < pdfDoc.numPages) {
+            trocandoPagina = true;
+            pag++;
+            desenhar(pag, function() {
+              window.scrollTo(0, 0);
+              acumuladorScroll = 0;
+              trocandoPagina = false;
+            });
+          } else {
+            pararRolagem();
+          }
+        } else {
+          acumuladorScroll += passo;
+          if (acumuladorScroll >= 1) {
+            var pixels = Math.floor(acumuladorScroll);
+            window.scrollBy(0, pixels);
+            acumuladorScroll -= pixels;
+          }
+        }
+      }, 50);
+    };
+
+    function pararRolagem() {
+      if (timerRolar) {
+        clearInterval(timerRolar);
+        timerRolar = null;
+      }
+      document.body.classList.remove("tela-cheia");
+    }
+
+    var ultimoToque = 0;
+    caixa.ondblclick = function() {
+      if (document.body.classList.contains("tela-cheia")) pararRolagem();
+    };
+    caixa.addEventListener("touchend", function(e) {
+      var agora = new Date().getTime();
+      if (agora - ultimoToque < 350 && document.body.classList.contains("tela-cheia")) {
+        pararRolagem();
+      }
+      ultimoToque = agora;
+    }, false);
+
+    document.getElementById("ajustar").onclick = function() {
+      if (!pdfDoc) return;
+      pdfDoc.getPage(pag).then(function(pagina) {
+        var vp = pagina.getViewport({ scale: 1.0, rotation: angulo });
+        escala = (caixa.clientWidth - 12) / vp.width;
+        desenhar(pag);
+      });
+    };
+    document.getElementById("girar").onclick = function() { if (pdfDoc) { angulo = (angulo + 90) % 360; desenhar(pag); } };
+    document.getElementById("ant").onclick = function() { if (pdfDoc && pag > 1) { pag--; desenhar(pag); window.scrollTo(0,0); } };
+    document.getElementById("prox").onclick = function() { if (pdfDoc && pag < pdfDoc.numPages) { pag++; desenhar(pag); window.scrollTo(0,0); } };
+    document.getElementById("ir").onclick = function() {
+      var v = parseInt(document.getElementById("numPag").value, 10);
+      if (pdfDoc && v >= 1 && v <= pdfDoc.numPages) { pag = v; desenhar(pag); window.scrollTo(0,0); }
+    };
+    document.getElementById("zMais").onclick = function() { if (pdfDoc && escala < 3.5) { escala += 0.25; desenhar(pag); } };
+    document.getElementById("zMenos").onclick = function() { if (pdfDoc && escala > 0.4) { escala -= 0.25; desenhar(pag); } };
+
+    var x0 = 0;
+    caixa.ontouchstart = function(e) { x0 = e.touches.item(0).clientX; };
+    caixa.ontouchend = function(e) {
+      if (!pdfDoc || document.body.classList.contains("tela-cheia") || caixa.scrollWidth > caixa.clientWidth + 10) return;
+      var dx = e.changedTouches.item(0).clientX - x0;
+      if (dx < -60 && pag < pdfDoc.numPages) { pag++; desenhar(pag); window.scrollTo(0,0); }
+      if (dx > 60 && pag > 1) { pag--; desenhar(pag); window.scrollTo(0,0); }
+    };
+  </script>
+</body>
+</html>
