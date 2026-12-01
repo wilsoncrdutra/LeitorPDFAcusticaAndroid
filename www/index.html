@@ -4,15 +4,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PDF Viewer Pro AcusticaSon</title>
+  <title>Leitor PDF Pro</title>
+  <script src="cordova.js"></script>
   <script src="pdf.js"></script>
   <style>
     * { box-sizing: border-box; }
     body { font-family: sans-serif; margin: 0; background: #e9ecef; color: #222; text-align: center; }
     body.noite { background: #121212; color: #eee; }
-    .topo { background: #1976d2; color: #fff; padding: 10px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10; }
+    .topo { background: #1976d2; color: #fff; padding: 10px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10; flex-wrap: wrap; gap: 5px; }
     body.noite .topo { background: #1f1f1f; }
-    button { background: #fff; color: #1976d2; border: none; padding: 8px 11px; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 13px; }
+    button { background: #fff; color: #1976d2; border: none; padding: 8px 10px; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 12px; }
     .azul { background: #1976d2; color: #fff; }
     .verde { background: #2e7d32; color: #fff; }
     #barra { display: none; background: #fff; padding: 8px; margin: 8px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
@@ -20,27 +21,32 @@
     .linha { margin: 6px 0; display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; align-items: center; }
     input[type="number"] { width: 52px; padding: 6px; text-align: center; border-radius: 4px; border: 1px solid #ccc; }
     #aviso { margin: 12px; padding: 10px; background: #fff3cd; color: #856404; border-radius: 6px; font-size: 13px; }
+    #listaLocais { display: none; margin: 10px; background: #fff; border-radius: 8px; padding: 10px; text-align: left; box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
+    body.noite #listaLocais { background: #1e1e1e; }
+    .item-pdf { padding: 12px 10px; border-bottom: 1px solid #eee; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+    body.noite .item-pdf { border-bottom-color: #333; }
+    .item-pdf:last-child { border-bottom: none; }
     #caixaCanvas { overflow-x: auto; padding: 5px; }
     canvas { display: block; margin: 0 auto; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.2); }
     body.noite canvas { filter: invert(0.88) hue-rotate(180deg); }
-
-    body.tela-cheia .topo,
-    body.tela-cheia #barra { display: none !important; }
+    body.tela-cheia .topo, body.tela-cheia #barra, body.tela-cheia #listaLocais { display: none !important; }
     body.tela-cheia #caixaCanvas { padding: 0; }
   </style>
 </head>
 <body>
 
   <div class="topo">
-    <span id="titulo" style="font-weight:bold; font-size:13px; max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Leitor PDF</span>
+    <span id="titulo" style="font-weight:bold; font-size:13px; max-width:130px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Leitor PDF</span>
     <div>
-      <button type="button" id="btnAbrir">Abrir PDF</button>
-      <button type="button" id="btnNoite">Noite</button>
+      <button type="button" id="btnLocais">📂 PDFs Locais</button>
+      <button type="button" id="btnAbrir">☁️ Outro</button>
+      <button type="button" id="btnNoite">🌙</button>
     </div>
   </div>
 
   <input type="file" id="seletor" accept="application/pdf" hidden>
   <div id="aviso">Aguardando...</div>
+  <div id="listaLocais"></div>
 
   <div id="barra">
     <div class="linha">
@@ -68,41 +74,113 @@
 
   <script>
     var aviso = document.getElementById("aviso");
+    var listaLocais = document.getElementById("listaLocais");
     var pdfDoc = null, pag = 1, escala = 1.2, angulo = 0, nomeArq = "";
     var canvas = document.getElementById("folha"), ctx = canvas.getContext("2d");
     var caixa = document.getElementById("caixaCanvas"), seletor = document.getElementById("seletor");
     var timerRolar = null, trocandoPagina = false, acumuladorScroll = 0;
 
     if (typeof pdfjsLib === "undefined") {
-      aviso.textContent = "ERRO: pdf.js nao encontrado na pasta.";
+      aviso.textContent = "ERRO: pdf.js nao encontrado.";
     } else {
       pdfjsLib.GlobalWorkerOptions.workerSrc = "pdf.worker.js";
       pdfjsLib.disableWorker = true;
-      aviso.textContent = "Pronto! Clique em Abrir PDF.";
+      aviso.textContent = "Toque em 'PDFs Locais' para ver os arquivos do tablet.";
     }
 
     document.getElementById("btnNoite").onclick = function() { document.body.classList.toggle("noite"); };
     document.getElementById("btnAbrir").onclick = function() { pararRolagem(); seletor.click(); };
 
+    // Buscar PDFs nas pastas locais do tablet (Android)
+    document.getElementById("btnLocais").onclick = function() {
+      pararRolagem();
+      if (!window.resolveLocalFileSystemURL) {
+        aviso.style.display = "block";
+        aviso.textContent = "Recurso disponivel apenas no app instalado no Android.";
+        return;
+      }
+      listaLocais.style.display = "block";
+      listaLocais.innerHTML = "<strong>Buscando PDFs no tablet...</strong>";
+      var encontrados = [];
+      var pastas = [
+        cordova.file.externalRootDirectory + "Download/",
+        cordova.file.externalRootDirectory + "Documents/",
+        cordova.file.externalRootDirectory
+      ];
+      var pendentes = pastas.length;
+
+      pastas.forEach(function(caminho) {
+        window.resolveLocalFileSystemURL(caminho, function(dirEntry) {
+          var reader = dirEntry.createReader();
+          reader.readEntries(function(entries) {
+            entries.forEach(function(entry) {
+              if (entry.isFile && entry.name.toLowerCase().endsWith(".pdf")) {
+                encontrados.push(entry);
+              }
+            });
+            concluirBusca();
+          }, concluirBusca);
+        }, concluirBusca);
+      });
+
+      function concluirBusca() {
+        pendentes--;
+        if (pendentes > 0) return;
+        if (encontrados.length === 0) {
+          listaLocais.innerHTML = "<p>Nenhum PDF encontrado nas pastas Download ou Documentos.</p>";
+          return;
+        }
+        listaLocais.innerHTML = "<div style='font-weight:bold; margin-bottom:8px;'>Toque em um arquivo para abrir:</div>";
+        encontrados.forEach(function(fileEntry) {
+          var div = document.createElement("div");
+          div.className = "item-pdf";
+          div.textContent = "📄 " + fileEntry.name;
+          div.onclick = function() {
+            listaLocais.style.display = "none";
+            abrirFileEntry(fileEntry);
+          };
+          listaLocais.appendChild(div);
+        });
+      }
+    };
+
+    function abrirFileEntry(fileEntry) {
+      aviso.style.display = "block";
+      aviso.textContent = "Abrindo " + fileEntry.name + "...";
+      nomeArq = fileEntry.name;
+      document.getElementById("titulo").textContent = nomeArq;
+      fileEntry.file(function(file) {
+        var leitor = new FileReader();
+        leitor.onload = function(e) { carregarBytesPdf(new Uint8Array(e.target.result)); };
+        leitor.readAsArrayBuffer(file);
+      }, function(err) {
+        aviso.textContent = "Erro ao ler arquivo: " + err.code;
+      });
+    }
+
     seletor.onchange = function() {
       var arq = seletor.files.item(0);
       if (!arq) return;
+      listaLocais.style.display = "none";
+      aviso.style.display = "block";
       aviso.textContent = "Carregando " + arq.name + "...";
       nomeArq = arq.name;
       document.getElementById("titulo").textContent = nomeArq;
       var leitor = new FileReader();
-      leitor.onload = function(e) {
-        pdfjsLib.getDocument(new Uint8Array(e.target.result)).promise.then(function(pdf) {
-          pdfDoc = pdf; angulo = 0; escala = 1.2;
-          var salva = localStorage.getItem("p_" + nomeArq);
-          pag = (salva && parseInt(salva, 10) <= pdf.numPages) ? parseInt(salva, 10) : 1;
-          aviso.style.display = "none";
-          document.getElementById("barra").style.display = "block";
-          desenhar(pag);
-        }).catch(function(err) { aviso.textContent = "Erro: " + err.message; });
-      };
+      leitor.onload = function(e) { carregarBytesPdf(new Uint8Array(e.target.result)); };
       leitor.readAsArrayBuffer(arq);
     };
+
+    function carregarBytesPdf(dados) {
+      pdfjsLib.getDocument(dados).promise.then(function(pdf) {
+        pdfDoc = pdf; angulo = 0; escala = 1.2;
+        var salva = localStorage.getItem("p_" + nomeArq);
+        pag = (salva && parseInt(salva, 10) <= pdf.numPages) ? parseInt(salva, 10) : 1;
+        aviso.style.display = "none";
+        document.getElementById("barra").style.display = "block";
+        desenhar(pag);
+      }).catch(function(err) { aviso.textContent = "Erro PDF: " + err.message; });
+    }
 
     function desenhar(n, callback) {
       if (!pdfDoc) return;
@@ -118,38 +196,23 @@
       });
     }
 
-    // Rolagem Suave e Mais Lenta (1 a 10)
     document.getElementById("btnRolar").onclick = function() {
       if (!pdfDoc) return;
       var vel = parseInt(document.getElementById("velRolar").value, 10);
       if (!vel || vel < 1) vel = 1;
       if (vel > 10) vel = 10;
-
       document.body.classList.add("tela-cheia");
       acumuladorScroll = 0;
       if (timerRolar) clearInterval(timerRolar);
-
-      // Passo fracionado: velocidade 1 anda 0.4px a cada 50ms (~8px/seg)
       var passo = vel * 0.4;
-
       timerRolar = setInterval(function() {
         if (trocandoPagina) return;
         var posAtual = window.pageYOffset || document.documentElement.scrollTop;
-        var alturaVisivel = window.innerHeight;
-        var alturaTotal = document.documentElement.scrollHeight;
-
-        if (posAtual + alturaVisivel >= alturaTotal - 2) {
+        if (posAtual + window.innerHeight >= document.documentElement.scrollHeight - 2) {
           if (pag < pdfDoc.numPages) {
-            trocandoPagina = true;
-            pag++;
-            desenhar(pag, function() {
-              window.scrollTo(0, 0);
-              acumuladorScroll = 0;
-              trocandoPagina = false;
-            });
-          } else {
-            pararRolagem();
-          }
+            trocandoPagina = true; pag++;
+            desenhar(pag, function() { window.scrollTo(0, 0); acumuladorScroll = 0; trocandoPagina = false; });
+          } else { pararRolagem(); }
         } else {
           acumuladorScroll += passo;
           if (acumuladorScroll >= 1) {
@@ -162,22 +225,15 @@
     };
 
     function pararRolagem() {
-      if (timerRolar) {
-        clearInterval(timerRolar);
-        timerRolar = null;
-      }
+      if (timerRolar) { clearInterval(timerRolar); timerRolar = null; }
       document.body.classList.remove("tela-cheia");
     }
 
     var ultimoToque = 0;
-    caixa.ondblclick = function() {
-      if (document.body.classList.contains("tela-cheia")) pararRolagem();
-    };
+    caixa.ondblclick = function() { if (document.body.classList.contains("tela-cheia")) pararRolagem(); };
     caixa.addEventListener("touchend", function(e) {
       var agora = new Date().getTime();
-      if (agora - ultimoToque < 350 && document.body.classList.contains("tela-cheia")) {
-        pararRolagem();
-      }
+      if (agora - ultimoToque < 350 && document.body.classList.contains("tela-cheia")) pararRolagem();
       ultimoToque = agora;
     }, false);
 
