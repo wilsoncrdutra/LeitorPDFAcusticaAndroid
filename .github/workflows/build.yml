@@ -17,7 +17,11 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Configurar Java 11
+      - name: Instalar Android SDK Build-Tools 30.0.3 (com Java 17 padrao)
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "build-tools;30.0.3" "platforms;android-30"
+
+      - name: Configurar Java 11 para Cordova 10
         uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
@@ -27,12 +31,6 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '7.4.2'
-
-      - name: Instalar Android SDK Build-Tools 30.0.3
-        env:
-          SKIP_JDK_VERSION_CHECK: true
-        run: |
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "build-tools;30.0.3" "platforms;android-30"
 
       - name: Preparar e compilar APK
         run: |
