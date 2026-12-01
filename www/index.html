@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -21,15 +20,20 @@
     .linha { margin: 6px 0; display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; align-items: center; }
     input[type="number"] { width: 52px; padding: 6px; text-align: center; border-radius: 4px; border: 1px solid #ccc; }
     #aviso { margin: 12px; padding: 10px; background: #fff3cd; color: #856404; border-radius: 6px; font-size: 13px; }
-    #listaLocais { display: none; margin: 10px; background: #fff; border-radius: 8px; padding: 10px; text-align: left; box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
-    body.noite #listaLocais { background: #1e1e1e; }
-    .item-pdf { padding: 12px 10px; border-bottom: 1px solid #eee; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 8px; }
-    body.noite .item-pdf { border-bottom-color: #333; }
-    .item-pdf:last-child { border-bottom: none; }
+    #explorador { display: none; margin: 10px; background: #fff; border-radius: 8px; padding: 10px; text-align: left; box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
+    body.noite #explorador { background: #1e1e1e; }
+    .cabecalho-exp { display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; border-bottom: 2px solid #1976d2; margin-bottom: 8px; gap: 6px; flex-wrap: wrap; }
+    .caminho-atual { font-size: 11px; color: #666; word-break: break-all; flex: 1; }
+    body.noite .caminho-atual { color: #aaa; }
+    .item-lista { padding: 12px 8px; border-bottom: 1px solid #eee; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+    body.noite .item-lista { border-bottom-color: #333; }
+    .item-lista:last-child { border-bottom: none; }
+    .pasta { font-weight: bold; color: #1976d2; }
+    body.noite .pasta { color: #90caf9; }
     #caixaCanvas { overflow-x: auto; padding: 5px; }
     canvas { display: block; margin: 0 auto; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.2); }
     body.noite canvas { filter: invert(0.88) hue-rotate(180deg); }
-    body.tela-cheia .topo, body.tela-cheia #barra, body.tela-cheia #listaLocais { display: none !important; }
+    body.tela-cheia .topo, body.tela-cheia #barra, body.tela-cheia #explorador { display: none !important; }
     body.tela-cheia #caixaCanvas { padding: 0; }
   </style>
 </head>
@@ -38,7 +42,7 @@
   <div class="topo">
     <span id="titulo" style="font-weight:bold; font-size:13px; max-width:130px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Leitor PDF</span>
     <div>
-      <button type="button" id="btnLocais">📂 PDFs Locais</button>
+      <button type="button" id="btnLocais">📂 Pastas Locais</button>
       <button type="button" id="btnAbrir">☁️ Outro</button>
       <button type="button" id="btnNoite">🌙</button>
     </div>
@@ -46,7 +50,7 @@
 
   <input type="file" id="seletor" accept="application/pdf" hidden>
   <div id="aviso">Aguardando...</div>
-  <div id="listaLocais"></div>
+  <div id="explorador"></div>
 
   <div id="barra">
     <div class="linha">
@@ -74,24 +78,25 @@
 
   <script>
     var aviso = document.getElementById("aviso");
-    var listaLocais = document.getElementById("listaLocais");
+    var explorador = document.getElementById("explorador");
     var pdfDoc = null, pag = 1, escala = 1.2, angulo = 0, nomeArq = "";
     var canvas = document.getElementById("folha"), ctx = canvas.getContext("2d");
     var caixa = document.getElementById("caixaCanvas"), seletor = document.getElementById("seletor");
     var timerRolar = null, trocandoPagina = false, acumuladorScroll = 0;
+    var historicoPastas = [];
 
     if (typeof pdfjsLib === "undefined") {
       aviso.textContent = "ERRO: pdf.js nao encontrado.";
     } else {
       pdfjsLib.GlobalWorkerOptions.workerSrc = "pdf.worker.js";
       pdfjsLib.disableWorker = true;
-      aviso.textContent = "Toque em 'PDFs Locais' para ver os arquivos do tablet.";
+      aviso.textContent = "Toque em 'Pastas Locais' para navegar no tablet ou cartao SD.";
     }
 
     document.getElementById("btnNoite").onclick = function() { document.body.classList.toggle("noite"); };
     document.getElementById("btnAbrir").onclick = function() { pararRolagem(); seletor.click(); };
 
-    // Buscar PDFs nas pastas locais do tablet (Android)
+    // Abre direto a última pasta memorizada ou a tela de unidades
     document.getElementById("btnLocais").onclick = function() {
       pararRolagem();
       if (!window.resolveLocalFileSystemURL) {
@@ -99,50 +104,163 @@
         aviso.textContent = "Recurso disponivel apenas no app instalado no Android.";
         return;
       }
-      listaLocais.style.display = "block";
-      listaLocais.innerHTML = "<strong>Buscando PDFs no tablet...</strong>";
-      var encontrados = [];
-      var pastas = [
-        cordova.file.externalRootDirectory + "Download/",
-        cordova.file.externalRootDirectory + "Documents/",
-        cordova.file.externalRootDirectory
-      ];
-      var pendentes = pastas.length;
-
-      pastas.forEach(function(caminho) {
-        window.resolveLocalFileSystemURL(caminho, function(dirEntry) {
-          var reader = dirEntry.createReader();
-          reader.readEntries(function(entries) {
-            entries.forEach(function(entry) {
-              if (entry.isFile && entry.name.toLowerCase().endsWith(".pdf")) {
-                encontrados.push(entry);
-              }
-            });
-            concluirBusca();
-          }, concluirBusca);
-        }, concluirBusca);
-      });
-
-      function concluirBusca() {
-        pendentes--;
-        if (pendentes > 0) return;
-        if (encontrados.length === 0) {
-          listaLocais.innerHTML = "<p>Nenhum PDF encontrado nas pastas Download ou Documentos.</p>";
-          return;
-        }
-        listaLocais.innerHTML = "<div style='font-weight:bold; margin-bottom:8px;'>Toque em um arquivo para abrir:</div>";
-        encontrados.forEach(function(fileEntry) {
-          var div = document.createElement("div");
-          div.className = "item-pdf";
-          div.textContent = "📄 " + fileEntry.name;
-          div.onclick = function() {
-            listaLocais.style.display = "none";
-            abrirFileEntry(fileEntry);
-          };
-          listaLocais.appendChild(div);
-        });
+      var ultimaPasta = null;
+      try { ultimaPasta = localStorage.getItem("ultima_pasta_pdf"); } catch (e) {}
+      if (ultimaPasta) {
+        historicoPastas = [];
+        navegarPasta(ultimaPasta, true);
+      } else {
+        mostrarUnidades();
       }
     };
+
+    function mostrarUnidades() {
+      historicoPastas = [];
+      explorador.style.display = "block";
+      explorador.innerHTML = "<div class='cabecalho-exp'><strong>Escolha o armazenamento:</strong><button type='button' class='azul' onclick='fecharExplorador()'>X</button></div>";
+
+      adicionarItemUnidade("📱 Memoria Interna", cordova.file.externalRootDirectory);
+
+      window.resolveLocalFileSystemURL("file:///storage/", function(storageDir) {
+        var reader = storageDir.createReader();
+        reader.readEntries(function(entries) {
+          entries.forEach(function(entry) {
+            var nome = entry.name.toLowerCase();
+            if (entry.isDirectory && nome !== "emulated" && nome !== "self") {
+              adicionarItemUnidade("💾 Cartao SD (" + entry.name + ")", entry.nativeURL);
+            }
+          });
+        });
+      });
+
+      var caminhosComunsSD = ["file:///storage/sdcard1/", "file:///storage/extSdCard/", "file:///mnt/extSdCard/"];
+      caminhosComunsSD.forEach(function(url) {
+        window.resolveLocalFileSystemURL(url, function(dir) {
+          adicionarItemUnidade("💾 Cartao SD (" + dir.name + ")", dir.nativeURL);
+        }, function() {});
+      });
+    }
+
+    function adicionarItemUnidade(rotulo, url) {
+      if (explorador.innerHTML.indexOf(url) !== -1) return;
+      var div = document.createElement("div");
+      div.className = "item-lista pasta";
+      div.textContent = rotulo;
+      div.onclick = function() {
+        historicoPastas = [];
+        navegarPasta(url, false);
+      };
+      explorador.appendChild(div);
+    }
+
+    function fecharExplorador() {
+      explorador.style.display = "none";
+    }
+
+    function navegarPasta(urlPasta, veioDaMemoria) {
+      explorador.style.display = "block";
+      explorador.innerHTML = "<p>Abrindo pasta...</p>";
+
+      window.resolveLocalFileSystemURL(urlPasta, function(dirEntry) {
+        var reader = dirEntry.createReader();
+        reader.readEntries(function(entries) {
+          // Salva essa pasta na memória para abrir direto na próxima vez
+          try { localStorage.setItem("ultima_pasta_pdf", urlPasta); } catch (e) {}
+
+          var pastas = [];
+          var arquivosPdf = [];
+
+          entries.forEach(function(entry) {
+            if (entry.name.charAt(0) === ".") return;
+            if (entry.isDirectory) {
+              pastas.push(entry);
+            } else if (entry.isFile && entry.name.toLowerCase().endsWith(".pdf")) {
+              arquivosPdf.push(entry);
+            }
+          });
+
+          pastas.sort(function(a, b) { return a.name.localeCompare(b.name); });
+          arquivosPdf.sort(function(a, b) { return a.name.localeCompare(b.name); });
+
+          explorador.innerHTML = "";
+          var cab = document.createElement("div");
+          cab.className = "cabecalho-exp";
+
+          var btnInicio = document.createElement("button");
+          btnInicio.type = "button";
+          btnInicio.className = "azul";
+          btnInicio.textContent = "🏠 Unidades";
+          btnInicio.onclick = function() { mostrarUnidades(); };
+
+          var btnVoltar = document.createElement("button");
+          btnVoltar.type = "button";
+          btnVoltar.className = "azul";
+          btnVoltar.textContent = "⬅ Subir";
+          btnVoltar.onclick = function() {
+            if (historicoPastas.length > 0) {
+              var anterior = historicoPastas.pop();
+              navegarPasta(anterior, false);
+            } else {
+              dirEntry.getParent(function(parentDir) {
+                navegarPasta(parentDir.nativeURL, false);
+              }, function() {
+                mostrarUnidades();
+              });
+            }
+          };
+
+          var infoCaminho = document.createElement("span");
+          infoCaminho.className = "caminho-atual";
+          infoCaminho.textContent = decodeURIComponent(urlPasta.replace("file://", ""));
+          var btnFechar = document.createElement("button");
+          btnFechar.type = "button";
+          btnFechar.className = "azul";
+          btnFechar.textContent = "X";
+          btnFechar.onclick = fecharExplorador;
+
+          cab.appendChild(btnInicio);
+          cab.appendChild(btnVoltar);
+          cab.appendChild(infoCaminho);
+          cab.appendChild(btnFechar);
+          explorador.appendChild(cab);
+
+          if (pastas.length === 0 && arquivosPdf.length === 0) {
+            var vazio = document.createElement("p");
+            vazio.textContent = "Pasta vazia (nenhuma subpasta ou PDF aqui).";
+            explorador.appendChild(vazio);
+            return;
+          }
+
+          pastas.forEach(function(sub) {
+            var div = document.createElement("div");
+            div.className = "item-lista pasta";
+            div.textContent = "📁 " + sub.name;
+            div.onclick = function() {
+              historicoPastas.push(urlPasta);
+              navegarPasta(sub.nativeURL, false);
+            };
+            explorador.appendChild(div);
+          });
+
+          arquivosPdf.forEach(function(fileEntry) {
+            var div = document.createElement("div");
+            div.className = "item-lista";
+            div.textContent = "📄 " + fileEntry.name;
+            div.onclick = function() {
+              explorador.style.display = "none";
+              abrirFileEntry(fileEntry);
+            };
+            explorador.appendChild(div);
+          });
+        }, function(err) {
+          if (veioDaMemoria) { mostrarUnidades(); return; }
+          explorador.innerHTML = "<p>Erro ao ler pasta (Codigo " + err.code + ").</p><button type='button' class='azul' onclick='mostrarUnidades()'>Voltar</button>";
+        });
+      }, function(err) {
+        if (veioDaMemoria) { mostrarUnidades(); return; }
+        explorador.innerHTML = "<p>Nao foi possivel acessar esta unidade.</p><button type='button' class='azul' onclick='mostrarUnidades()'>Voltar</button>";
+      });
+    }
 
     function abrirFileEntry(fileEntry) {
       aviso.style.display = "block";
@@ -161,7 +279,7 @@
     seletor.onchange = function() {
       var arq = seletor.files.item(0);
       if (!arq) return;
-      listaLocais.style.display = "none";
+      explorador.style.display = "none";
       aviso.style.display = "block";
       aviso.textContent = "Carregando " + arq.name + "...";
       nomeArq = arq.name;
@@ -266,3 +384,5 @@
   </script>
 </body>
 </html>
+
+
