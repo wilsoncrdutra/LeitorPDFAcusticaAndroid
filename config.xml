@@ -1,10 +1,15 @@
 <?xml version='1.0' encoding='utf-8'?>
-<widget id="com.wilson.leitorpdfacustica" version="1.0.0" xmlns="http://w3.org" xmlns:cdv="http://apache.org">
+<widget id="com.wilson.leitorpdfacustica" version="1.0.0" xmlns="http://w3.org" xmlns:cdv="http://apache.org" xmlns:android="http://android.com">
     <name>Leitor PDF Acustica</name>
     <description>Leitor de PDF offline com rolagem automatica</description>
     <content src="index.html" />
     <preference name="android-minSdkVersion" value="22" />
-    <preference name="android-targetSdkVersion" value="33" />
+    <preference name="android-targetSdkVersion" value="28" />
+    <platform name="android">
+        <config-file parent="/*" target="AndroidManifest.xml">
+            <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+        </config-file>
+    </platform>
     <allow-intent href="http://*/*" />
     <allow-intent href="https://*/*" />
 </widget>
