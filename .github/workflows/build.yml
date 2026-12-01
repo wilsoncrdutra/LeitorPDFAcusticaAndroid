@@ -29,6 +29,8 @@ jobs:
           gradle-version: '7.4.2'
 
       - name: Instalar Android SDK Build-Tools 30.0.3
+        env:
+          SKIP_JDK_VERSION_CHECK: true
         run: |
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "build-tools;30.0.3" "platforms;android-30"
 
