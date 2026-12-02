@@ -449,18 +449,22 @@
     var editorTxt = document.getElementById("editorTxt");
     var tamTxt = 16;
 
-    document.getElementById("btnNovoTxt").onclick = function() {
-      explorador.style.display = "none";
-      aviso.style.display = "none";
-      caixa.style.display = "none";
-      document.getElementById("barra").style.display = "none";
+       document.getElementById("btnNovoTxt").onclick = function() {
+      if (explorador) explorador.style.display = "none";
+      if (aviso) aviso.style.display = "none";
+      if (caixa) caixa.style.display = "none";
+      var bPdf = document.getElementById("barra") || document.getElementById("barraPdf");
+      if (bPdf) bPdf.style.display = "none";
+
       painelTxt.style.display = "block";
       document.getElementById("nomeTxt").value = "";
       document.getElementById("titulo").textContent = "Nova Cifra";
       editorTxt.value = "Tom: G\n\nG                D\nDigite sua letra aqui\nEm               C\nAlinhando os acordes com espacos";
       leitorTxt.style.display = "none";
       editorTxt.style.display = "block";
+      editorTxt.focus();
     };
+
 
     document.getElementById("btnEditarTxt").onclick = function() {
       editorTxt.value = leitorTxt.textContent;
