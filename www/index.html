@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
   <title>Leitor PDF Pro</title>
   <script src="cordova.js"></script>
   <script src="pdf.js"></script>
@@ -11,24 +11,46 @@
     html, body {
       margin: 0;
       padding: 0;
-      min-height: 100%;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-      touch-action: auto;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: sans-serif;
+      background: #e9ecef;
+      color: #222;
+      text-align: center;
     }
-    body { font-family: sans-serif; background: #e9ecef; color: #222; text-align: center; }
     body.noite { background: #121212; color: #eee; }
-    .topo { background: #1976d2; color: #fff; padding: 10px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10; flex-wrap: wrap; gap: 5px; }
+    .topo {
+      background: #1976d2;
+      color: #fff;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
     body.noite .topo { background: #1f1f1f; }
     button { background: #fff; color: #1976d2; border: none; padding: 8px 10px; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 12px; }
     .azul { background: #1976d2; color: #fff; }
     .verde { background: #2e7d32; color: #fff; }
-    #barra { display: none; background: #fff; padding: 8px; margin: 8px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
+    #barra { display: none; background: #fff; padding: 6px; margin: 6px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
     body.noite #barra { background: #1e1e1e; }
-    .linha { margin: 6px 0; display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .linha { margin: 4px 0; display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; align-items: center; }
     input[type="number"] { width: 52px; padding: 6px; text-align: center; border-radius: 4px; border: 1px solid #ccc; }
-    #aviso { margin: 12px; padding: 10px; background: #fff3cd; color: #856404; border-radius: 6px; font-size: 13px; }
-    #explorador { display: none; margin: 10px; background: #fff; border-radius: 8px; padding: 10px; text-align: left; box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
+    #aviso { margin: 10px; padding: 10px; background: #fff3cd; color: #856404; border-radius: 6px; font-size: 13px; }
+    #explorador {
+      display: none;
+      margin: 8px;
+      background: #fff;
+      border-radius: 8px;
+      padding: 10px;
+      text-align: left;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+      max-height: 75%;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
     body.noite #explorador { background: #1e1e1e; }
     .cabecalho-exp { display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; border-bottom: 2px solid #1976d2; margin-bottom: 8px; gap: 6px; flex-wrap: wrap; }
     .caminho-atual { font-size: 11px; color: #666; word-break: break-all; flex: 1; }
@@ -38,10 +60,24 @@
     .item-lista:last-child { border-bottom: none; }
     .pasta { font-weight: bold; color: #1976d2; }
     body.noite .pasta { color: #90caf9; }
-    #caixaCanvas { overflow-x: auto; overflow-y: visible; padding: 5px; }
+
+    /* Área de leitura com rolagem interna nativa para Android 5.1.1 */
+    #caixaCanvas {
+      width: 100%;
+      height: calc(100% - 170px);
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 6px;
+    }
     canvas { display: block; margin: 0 auto; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.2); }
-    body.tela-cheia .topo, body.tela-cheia #barra, body.tela-cheia #explorador { display: none !important; }
-    body.tela-cheia #caixaCanvas { padding: 0; }
+
+    body.tela-cheia .topo,
+    body.tela-cheia #barra,
+    body.tela-cheia #explorador { display: none !important; }
+    body.tela-cheia #caixaCanvas {
+      height: 100% !important;
+      padding: 0;
+    }
   </style>
 </head>
 <body>
@@ -74,7 +110,7 @@
       <button type="button" class="azul" id="ajustar">Ajustar Tela</button>
       <button type="button" class="azul" id="girar">Girar</button>
     </div>
-    <div class="linha" style="border-top: 1px solid #ddd; padding-top: 6px;">
+    <div class="linha" style="border-top: 1px solid #ddd; padding-top: 5px;">
       <label for="velRolar" style="font-size:13px; font-weight:bold;">Velocidade (1-10):</label>
       <input type="number" id="velRolar" min="1" max="10" value="2">
       <button type="button" class="verde" id="btnRolar">▶ Rolar (Tela Cheia)</button>
@@ -100,12 +136,9 @@
       aviso.textContent = "Toque em 'Pastas Locais' para navegar no tablet ou cartao SD.";
     }
 
-    // Alternar Modo Noite redesenhando o PDF para nunca perder a letra no Android 5.1.1
     document.getElementById("btnNoite").onclick = function() {
       document.body.classList.toggle("noite");
-      if (pdfDoc) {
-        desenhar(pag);
-      }
+      if (pdfDoc) desenhar(pag);
     };
 
     document.getElementById("btnAbrir").onclick = function() { pararRolagem(); seletor.click(); };
@@ -214,7 +247,7 @@
               navegarPasta(anterior, false);
             } else {
               dirEntry.getParent(function(parentDir) {
-                navegarPasta(parentDir.nativeURL, false);
+                                navegarPasta(parentDir.nativeURL, false);
               }, function() {
                 mostrarUnidades();
               });
@@ -313,7 +346,6 @@
       }).catch(function(err) { aviso.textContent = "Erro PDF: " + err.message; });
     }
 
-    // Inversão segura de pixels para o Modo Noite no Android 5.1.1
     function aplicarModoNoiteCanvas() {
       try {
         var imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
@@ -348,12 +380,10 @@
     }
 
     function rolarParaTopo() {
-      window.scrollTo(0, 0);
-      document.body.scrollTop = 0;
-      document.documentElement.scrollTop = 0;
+      caixa.scrollTop = 0;
     }
 
-    // Rolagem automática compatível com Android 5.1.1 (document.body.scrollTop)
+    // Rolagem automática usando o contêiner interno #caixaCanvas (100% preciso no Android 5.1.1)
     document.getElementById("btnRolar").onclick = function() {
       if (!pdfDoc) return;
       var vel = parseInt(document.getElementById("velRolar").value, 10);
@@ -366,22 +396,38 @@
 
       timerRolar = setInterval(function() {
         if (trocandoPagina) return;
-        var posAtual = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
-        var alturaJanela = window.innerHeight || document.documentElement.clientHeight || document.body.clientHeight;
-        var alturaTotal = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight);
+        var maxScroll = caixa.scrollHeight - caixa.clientHeight;
 
-        if (posAtual + alturaJanela >= alturaTotal - 3) {
+        if (maxScroll > 5 && caixa.scrollTop >= maxScroll - 2) {
           if (pag < pdfDoc.numPages) {
-            trocandoPagina = true; pag++;
-            desenhar(pag, function() { rolarParaTopo(); acumuladorScroll = 0; trocandoPagina = false; });
-          } else { pararRolagem(); }
+            trocandoPagina = true;
+            pag++;
+            desenhar(pag, function() {
+              rolarParaTopo();
+              acumuladorScroll = 0;
+              trocandoPagina = false;
+            });
+          } else {
+            pararRolagem();
+          }
+        } else if (maxScroll <= 5) {
+          if (pag < pdfDoc.numPages) {
+            trocandoPagina = true;
+            setTimeout(function() {
+              pag++;
+              desenhar(pag, function() {
+                rolarParaTopo();
+                trocandoPagina = false;
+              });
+            }, 4000);
+          } else {
+            pararRolagem();
+          }
         } else {
           acumuladorScroll += passo;
           if (acumuladorScroll >= 1) {
             var pixels = Math.floor(acumuladorScroll);
-            window.scrollBy(0, pixels);
-            document.body.scrollTop += pixels;
-            document.documentElement.scrollTop += pixels;
+            caixa.scrollTop += pixels;
             acumuladorScroll -= pixels;
           }
         }
@@ -407,7 +453,7 @@
       if (!pdfDoc) return;
       pdfDoc.getPage(pag).then(function(pagina) {
         var vp = pagina.getViewport({ scale: 1.0, rotation: angulo });
-        escala = (caixa.clientWidth - 12) / vp.width;
+        escala = (caixa.clientWidth - 14) / vp.width;
         desenhar(pag);
       });
     };
@@ -421,8 +467,7 @@
     document.getElementById("zMais").onclick = function() { if (pdfDoc && escala < 3.5) { escala += 0.25; desenhar(pag); } };
     document.getElementById("zMenos").onclick = function() { if (pdfDoc && escala > 0.4) { escala -= 0.25; desenhar(pag); } };
 
-      // Mantém a tela do tablet sempre ligada enquanto o app estiver aberto
-      document.addEventListener("deviceready", function() {
+    document.addEventListener("deviceready", function() {
       if (window.plugins && window.plugins.insomnia) {
         window.plugins.insomnia.keepAwake();
       }
@@ -430,3 +475,4 @@
   </script>
 </body>
 </html>
+
