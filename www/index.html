@@ -8,7 +8,15 @@
   <script src="pdf.js"></script>
   <style>
     * { box-sizing: border-box; }
-    body { font-family: sans-serif; margin: 0; background: #e9ecef; color: #222; text-align: center; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: auto;
+    }
+    body { font-family: sans-serif; background: #e9ecef; color: #222; text-align: center; }
     body.noite { background: #121212; color: #eee; }
     .topo { background: #1976d2; color: #fff; padding: 10px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10; flex-wrap: wrap; gap: 5px; }
     body.noite .topo { background: #1f1f1f; }
@@ -30,9 +38,8 @@
     .item-lista:last-child { border-bottom: none; }
     .pasta { font-weight: bold; color: #1976d2; }
     body.noite .pasta { color: #90caf9; }
-    #caixaCanvas { overflow-x: auto; padding: 5px; }
+    #caixaCanvas { overflow-x: auto; overflow-y: visible; padding: 5px; }
     canvas { display: block; margin: 0 auto; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.2); }
-    body.noite canvas { filter: invert(0.88) hue-rotate(180deg); }
     body.tela-cheia .topo, body.tela-cheia #barra, body.tela-cheia #explorador { display: none !important; }
     body.tela-cheia #caixaCanvas { padding: 0; }
   </style>
@@ -93,10 +100,16 @@
       aviso.textContent = "Toque em 'Pastas Locais' para navegar no tablet ou cartao SD.";
     }
 
-    document.getElementById("btnNoite").onclick = function() { document.body.classList.toggle("noite"); };
+    // Alternar Modo Noite redesenhando o PDF para nunca perder a letra no Android 5.1.1
+    document.getElementById("btnNoite").onclick = function() {
+      document.body.classList.toggle("noite");
+      if (pdfDoc) {
+        desenhar(pag);
+      }
+    };
+
     document.getElementById("btnAbrir").onclick = function() { pararRolagem(); seletor.click(); };
 
-    // Abre direto a última pasta memorizada ou a tela de unidades
     document.getElementById("btnLocais").onclick = function() {
       pararRolagem();
       if (!window.resolveLocalFileSystemURL) {
@@ -164,7 +177,6 @@
       window.resolveLocalFileSystemURL(urlPasta, function(dirEntry) {
         var reader = dirEntry.createReader();
         reader.readEntries(function(entries) {
-          // Salva essa pasta na memória para abrir direto na próxima vez
           try { localStorage.setItem("ultima_pasta_pdf", urlPasta); } catch (e) {}
 
           var pastas = [];
@@ -212,6 +224,7 @@
           var infoCaminho = document.createElement("span");
           infoCaminho.className = "caminho-atual";
           infoCaminho.textContent = decodeURIComponent(urlPasta.replace("file://", ""));
+
           var btnFechar = document.createElement("button");
           btnFechar.type = "button";
           btnFechar.className = "azul";
@@ -300,12 +313,32 @@
       }).catch(function(err) { aviso.textContent = "Erro PDF: " + err.message; });
     }
 
+    // Inversão segura de pixels para o Modo Noite no Android 5.1.1
+    function aplicarModoNoiteCanvas() {
+      try {
+        var imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        var d = imgData.data;
+        for (var i = 0; i < d.length; i += 4) {
+          d[i] = 240 - d[i];
+          d[i + 1] = 240 - d[i + 1];
+          d[i + 2] = 240 - d[i + 2];
+        }
+        ctx.putImageData(imgData, 0, 0);
+      } catch (e) {}
+    }
+
     function desenhar(n, callback) {
       if (!pdfDoc) return;
       pdfDoc.getPage(n).then(function(pagina) {
         var vp = pagina.getViewport({ scale: escala, rotation: angulo });
         canvas.height = vp.height; canvas.width = vp.width;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
         pagina.render({ canvasContext: ctx, viewport: vp }).promise.then(function() {
+          if (document.body.classList.contains("noite")) {
+            aplicarModoNoiteCanvas();
+          }
           document.getElementById("pagInfo").textContent = n + " / " + pdfDoc.numPages;
           document.getElementById("zInfo").textContent = Math.round((escala / 1.2) * 100) + "%";
           try { localStorage.setItem("p_" + nomeArq, n); } catch (e) {}
@@ -314,6 +347,13 @@
       });
     }
 
+    function rolarParaTopo() {
+      window.scrollTo(0, 0);
+      document.body.scrollTop = 0;
+      document.documentElement.scrollTop = 0;
+    }
+
+    // Rolagem automática compatível com Android 5.1.1 (document.body.scrollTop)
     document.getElementById("btnRolar").onclick = function() {
       if (!pdfDoc) return;
       var vel = parseInt(document.getElementById("velRolar").value, 10);
@@ -323,19 +363,25 @@
       acumuladorScroll = 0;
       if (timerRolar) clearInterval(timerRolar);
       var passo = vel * 0.4;
+
       timerRolar = setInterval(function() {
         if (trocandoPagina) return;
-        var posAtual = window.pageYOffset || document.documentElement.scrollTop;
-        if (posAtual + window.innerHeight >= document.documentElement.scrollHeight - 2) {
+        var posAtual = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
+        var alturaJanela = window.innerHeight || document.documentElement.clientHeight || document.body.clientHeight;
+        var alturaTotal = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight);
+
+        if (posAtual + alturaJanela >= alturaTotal - 3) {
           if (pag < pdfDoc.numPages) {
             trocandoPagina = true; pag++;
-            desenhar(pag, function() { window.scrollTo(0, 0); acumuladorScroll = 0; trocandoPagina = false; });
+            desenhar(pag, function() { rolarParaTopo(); acumuladorScroll = 0; trocandoPagina = false; });
           } else { pararRolagem(); }
         } else {
           acumuladorScroll += passo;
           if (acumuladorScroll >= 1) {
             var pixels = Math.floor(acumuladorScroll);
             window.scrollBy(0, pixels);
+            document.body.scrollTop += pixels;
+            document.documentElement.scrollTop += pixels;
             acumuladorScroll -= pixels;
           }
         }
@@ -351,7 +397,9 @@
     caixa.ondblclick = function() { if (document.body.classList.contains("tela-cheia")) pararRolagem(); };
     caixa.addEventListener("touchend", function(e) {
       var agora = new Date().getTime();
-      if (agora - ultimoToque < 350 && document.body.classList.contains("tela-cheia")) pararRolagem();
+      if (agora - ultimoToque < 350 && document.body.classList.contains("tela-cheia")) {
+        pararRolagem();
+      }
       ultimoToque = agora;
     }, false);
 
@@ -364,25 +412,14 @@
       });
     };
     document.getElementById("girar").onclick = function() { if (pdfDoc) { angulo = (angulo + 90) % 360; desenhar(pag); } };
-    document.getElementById("ant").onclick = function() { if (pdfDoc && pag > 1) { pag--; desenhar(pag); window.scrollTo(0,0); } };
-    document.getElementById("prox").onclick = function() { if (pdfDoc && pag < pdfDoc.numPages) { pag++; desenhar(pag); window.scrollTo(0,0); } };
+    document.getElementById("ant").onclick = function() { if (pdfDoc && pag > 1) { pag--; desenhar(pag); rolarParaTopo(); } };
+    document.getElementById("prox").onclick = function() { if (pdfDoc && pag < pdfDoc.numPages) { pag++; desenhar(pag); rolarParaTopo(); } };
     document.getElementById("ir").onclick = function() {
       var v = parseInt(document.getElementById("numPag").value, 10);
-      if (pdfDoc && v >= 1 && v <= pdfDoc.numPages) { pag = v; desenhar(pag); window.scrollTo(0,0); }
+      if (pdfDoc && v >= 1 && v <= pdfDoc.numPages) { pag = v; desenhar(pag); rolarParaTopo(); }
     };
     document.getElementById("zMais").onclick = function() { if (pdfDoc && escala < 3.5) { escala += 0.25; desenhar(pag); } };
     document.getElementById("zMenos").onclick = function() { if (pdfDoc && escala > 0.4) { escala -= 0.25; desenhar(pag); } };
-
-    var x0 = 0;
-    caixa.ontouchstart = function(e) { x0 = e.touches.item(0).clientX; };
-    caixa.ontouchend = function(e) {
-      if (!pdfDoc || document.body.classList.contains("tela-cheia") || caixa.scrollWidth > caixa.clientWidth + 10) return;
-      var dx = e.changedTouches.item(0).clientX - x0;
-      if (dx < -60 && pag < pdfDoc.numPages) { pag++; desenhar(pag); window.scrollTo(0,0); }
-      if (dx > 60 && pag > 1) { pag--; desenhar(pag); window.scrollTo(0,0); }
-    };
   </script>
 </body>
 </html>
-
-
