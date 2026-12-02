@@ -38,6 +38,7 @@ jobs:
           rm -rf platforms plugins package.json
           cordova platform add android@10.1.2 --no-telemetry
           cordova plugin add cordova-plugin-file@6.0.2 --no-telemetry
+          cordova plugin add cordova-plugin-insomnia --no-telemetry
           cordova build android --debug --no-telemetry
 
       - name: Disponibilizar APK
