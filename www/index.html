@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Leitor Acustica Pro</title>
+  <title>Acustica Pro</title>
   <script src="cordova.js"></script>
   <script src="pdf.js"></script>
   <style>
@@ -16,12 +16,12 @@
     .azul { background: #1976d2; color: #fff; }
     .verde { background: #2e7d32; color: #fff; }
     .laranja { background: #ef6c00; color: #fff; }
-    .barra-controle { display: none; background: #fff; padding: 6px; margin: 6px; border-radius: 8px; }
-    body.noite .barra-controle { background: #1e1e1e; }
+    .barra-box { display: none; background: #fff; padding: 6px; margin: 5px; border-radius: 8px; }
+    body.noite .barra-box { background: #1e1e1e; }
     .linha { margin: 4px 0; display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; align-items: center; }
-    input[type="number"], input[type="text"] { padding: 6px; border-radius: 4px; border: 1px solid #ccc; font-size: 13px; }
-    input[type="number"] { width: 50px; text-align: center; }
-    body.noite input, body.noite textarea { background: #262626; color: #fff; border-color: #444; }
+    input[type="number"], input[type="text"], select { padding: 6px; border-radius: 4px; border: 1px solid #ccc; font-size: 13px; }
+    input[type="number"] { width: 48px; text-align: center; }
+    body.noite input, body.noite textarea, body.noite select { background: #262626; color: #fff; border-color: #444; }
     #aviso { margin: 10px; padding: 10px; background: #fff3cd; color: #856404; border-radius: 6px; font-size: 13px; }
     #explorador { display: none; margin: 8px; background: #fff; border-radius: 8px; padding: 10px; text-align: left; max-height: 420px; overflow-y: scroll; }
     body.noite #explorador { background: #1e1e1e; }
@@ -33,16 +33,15 @@
     body.noite .pasta { color: #90caf9; }
     .sub-url { display: block; font-size: 11px; color: #777; font-weight: normal; margin-top: 2px; }
 
-    /* Área PDF */
+    /* Área de leitura PDF */
     #caixaCanvas { display: none; width: 100%; overflow: scroll; -webkit-overflow-scrolling: touch; padding: 4px; }
     canvas { display: block; margin: 0 auto; background: #fff; }
 
-    /* Área Cifra / Texto Monoespaçado */
-    #areaTxt { display: none; width: 100%; padding: 8px; text-align: left; overflow: scroll; -webkit-overflow-scrolling: touch; }
+    /* Área de leitura e edição TXT monoespaçado */
+    #areaTxt { display: none; width: 100%; overflow: scroll; -webkit-overflow-scrolling: touch; padding: 6px; text-align: left; }
     #leitorTxt {
       font-family: "Courier New", Courier, monospace;
       white-space: pre;
-      overflow-x: auto;
       background: #fff;
       color: #111;
       padding: 12px;
@@ -50,12 +49,14 @@
       font-size: 16px;
       line-height: 1.45;
       margin: 0;
+      min-height: 100%;
     }
     body.noite #leitorTxt { background: #181818; color: #f5f5f5; }
+    .acorde { font-weight: bold; }
     #editorTxt {
       display: none;
       width: 100%;
-      height: 320px;
+      height: 300px;
       font-family: "Courier New", Courier, monospace;
       font-size: 15px;
       line-height: 1.4;
@@ -63,9 +64,10 @@
       border-radius: 8px;
       border: 1px solid #1976d2;
       white-space: pre;
-      overflow-x: auto;
+      overflow: scroll;
     }
-    body.tela-cheia .topo, body.tela-cheia .barra-controle, body.tela-cheia #explorador { display: none !important; }
+
+    body.tela-cheia .topo, body.tela-cheia .barra-box, body.tela-cheia #explorador { display: none !important; }
   </style>
 </head>
 <body>
@@ -84,8 +86,8 @@
   <div id="aviso">Aguardando...</div>
   <div id="explorador"></div>
 
-  <!-- Controles do PDF -->
-  <div id="barraPdf" class="barra-controle">
+  <!-- Barra do PDF -->
+  <div id="barraPdf" class="barra-box">
     <div class="linha">
       <button type="button" class="azul" id="ant">Ant.</button>
       <span id="pagInfo" style="font-weight:bold;">1 / 1</span>
@@ -102,10 +104,10 @@
     </div>
   </div>
 
-  <!-- Controles da Cifra .TXT -->
-  <div id="barraTxt" class="barra-controle">
+  <!-- Barra da Cifra .TXT -->
+  <div id="barraTxt" class="barra-box">
     <div class="linha">
-      <input type="text" id="nomeTxt" placeholder="Nome da musica.txt" style="width:160px;">
+      <input type="text" id="nomeTxt" placeholder="Nome da musica.txt" style="width:150px;">
       <button type="button" class="laranja" id="btnEditarTxt">✏️ Editar</button>
       <button type="button" class="verde" id="btnSalvarTxt" style="display:none;">💾 Salvar</button>
     </div>
@@ -113,27 +115,31 @@
       <button type="button" class="azul" id="txtMenor">A-</button>
       <span id="infoFonteTxt">16px</span>
       <button type="button" class="azul" id="txtMaior">A+</button>
+      <label for="corAcorde" style="font-size:12px; font-weight:bold;">Cor Cifra:</label>
+      <select id="corAcorde">
+        <option value="#e65100">Laranja</option>
+        <option value="#1565c0">Azul</option>
+        <option value="#2e7d32">Verde</option>
+        <option value="#c62828">Vermelho</option>
+        <option value="#ffd600">Amarelo</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Barra Unificada de Rolagem (Tela Cheia) -->
+  <div id="barraRolar" class="barra-box">
+    <div class="linha">
+      <label for="velRolar" style="font-size:13px; font-weight:bold;">Vel (1-10):</label>
+      <input type="number" id="velRolar" min="1" max="10" value="2">
+      <button type="button" class="verde" id="btnRolar">▶ Rolar (Tela Cheia)</button>
     </div>
   </div>
 
   <div id="caixaCanvas"><canvas id="folha"></canvas></div>
 
-  <div id="painelTxt" style="display:none; padding:8px; text-align:left;">
-    <div style="display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; align-items:center;">
-      <input type="text" id="nomeTxt" placeholder="Nome da musica.txt" style="flex:1; min-width:140px; padding:8px; border-radius:5px; border:1px solid #ccc;">
-      <button type="button" class="azul" id="txtMenor">A-</button>
-      <button type="button" class="azul" id="txtMaior">A+</button>
-      <button type="button" class="azul" id="btnEditarTxt">✏️ Editar</button>
-      <button type="button" class="verde" id="btnSalvarTxt">💾 Salvar</button>
-    </div>
-    <pre id="leitorTxt" style="display:none; font-family:'Courier New',Courier,monospace; white-space:pre; overflow-x:auto; background:#fff; color:#111; padding:12px; border-radius:8px; font-size:16px; line-height:1.45; margin:0;"></pre>
-    <textarea id="editorTxt" spellcheck="false" style="width:100%; height:320px; font-family:'Courier New',Courier,monospace; font-size:15px; line-height:1.4; padding:10px; border-radius:8px; border:1px solid #1976d2; white-space:pre; overflow-x:auto;"></textarea>
-  </div>
-
-
   <div id="areaTxt">
     <pre id="leitorTxt"></pre>
-    <textarea id="editorTxt" spellcheck="false" placeholder="Digite a cifra e a letra aqui usando espacos para alinhar os acordes..."></textarea>
+    <textarea id="editorTxt" spellcheck="false" placeholder="Digite a cifra e a letra usando espacos..."></textarea>
   </div>
 
   <script>
@@ -141,20 +147,26 @@
     var caixa = document.getElementById("caixaCanvas"), areaTxt = document.getElementById("areaTxt");
     var leitorTxt = document.getElementById("leitorTxt"), editorTxt = document.getElementById("editorTxt");
     var barraPdf = document.getElementById("barraPdf"), barraTxt = document.getElementById("barraTxt");
-    var seletor = document.getElementById("seletor");
+    var barraRolar = document.getElementById("barraRolar"), seletor = document.getElementById("seletor");
 
     var pdfDoc = null, pag = 1, escala = 1.5, angulo = 0, nomeArq = "";
     var canvas = document.getElementById("folha"), ctx = canvas.getContext("2d");
-    var historicoPastas = [], tamanhoFonteTxt = 16, urlPastaAtualTxt = null;
+    var timerRolar = null, trocandoPagina = false, acumuladorScroll = 0, historicoPastas = [];
+    var tamTxt = 16, modoAtual = "nenhum", textoBrutoAtual = "", arquivoEntryAtual = null;
 
-    function ajustarAlturaAreas() {
+    function ajustarAltura() {
       var altTela = window.innerHeight || document.documentElement.clientHeight || 600;
-      var ocupado = document.getElementById("topoApp").offsetHeight + barraPdf.offsetHeight + barraTxt.offsetHeight + 16;
-      var alturaLivre = Math.max(220, altTela - ocupado) + "px";
-      caixa.style.height = alturaLivre;
-      areaTxt.style.height = alturaLivre;
+      if (document.body.classList.contains("tela-cheia")) {
+        caixa.style.height = altTela + "px";
+        areaTxt.style.height = altTela + "px";
+      } else {
+        var ocupado = document.getElementById("topoApp").offsetHeight + barraPdf.offsetHeight + barraTxt.offsetHeight + barraRolar.offsetHeight + 18;
+        var livre = Math.max(200, altTela - ocupado) + "px";
+        caixa.style.height = livre;
+        areaTxt.style.height = livre;
+      }
     }
-    window.onresize = ajustarAlturaAreas;
+    window.onresize = ajustarAltura;
 
     if (typeof pdfjsLib === "undefined") {
       aviso.textContent = "ERRO: pdf.js nao encontrado.";
@@ -166,95 +178,122 @@
 
     document.getElementById("btnNoite").onclick = function() {
       document.body.classList.toggle("noite");
-      if (pdfDoc && caixa.style.display === "block") desenhar(pag);
+      if (modoAtual === "pdf" && pdfDoc) desenhar(pag);
+      if (modoAtual === "txt") renderizarTextoColorido();
     };
 
-    document.getElementById("btnAbrir").onclick = function() { seletor.click(); };
+    document.getElementById("btnAbrir").onclick = function() { pararRolagem(); seletor.click(); };
 
-    // Criar nova cifra .txt do zero
+    // Formata acordes em negrito + cor escolhida mantendo alinhamento monoespaçado
+    function renderizarTextoColorido() {
+      var cor = document.getElementById("corAcorde").value;
+      var linhas = textoBrutoAtual.split("\n");
+      var regexAcorde = /\b([A-G][#b]?(?:m|maj|min|dim|aug|sus|add)?[0-9]*(?:\([#b0-9,+]+\))?(?:\/[A-G][#b]?)?)\b/g;
+
+      var htmlFinal = linhas.map(function(linha) {
+        var limpa = linha.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        var tokens = linha.trim().split(/\s+/);
+        var qtdAcordes = 0;
+        tokens.forEach(function(t) {
+          if (/^[A-G][#b]?(m|maj|min|dim|aug|sus|add)?[0-9]*(\([#b0-9,+]+\))?(\/[A-G][#b]?)?$/.test(t)) qtdAcordes++;
+        });
+        if (tokens.length > 0 && qtdAcordes >= Math.ceil(tokens.length * 0.5)) {
+          return limpa.replace(regexAcorde, "<span class='acorde' style='color:" + cor + ";'>$1</span>");
+        }
+        return limpa;
+      }).join("\n");
+
+      leitorTxt.innerHTML = htmlFinal;
+    }
+
+    document.getElementById("corAcorde").onchange = function() {
+            try { localStorage.setItem("cor_cifra", this.value); } catch (e) {}
+      renderizarTextoColorido();
+    };
+    try {
+      var corSalva = localStorage.getItem("cor_cifra");
+      if (corSalva) document.getElementById("corAcorde").value = corSalva;
+    } catch (e) {}
+
+    // Criar nova cifra .txt
     document.getElementById("btnNovoTxt").onclick = function() {
-      explorador.style.display = "none";
-      aviso.style.display = "none";
-      caixa.style.display = "none";
-      barraPdf.style.display = "none";
-      barraTxt.style.display = "block";
+      pararRolagem();
+      modoAtual = "txt";
+      arquivoEntryAtual = null;
+      explorador.style.display = "none"; aviso.style.display = "none";
+      caixa.style.display = "none"; barraPdf.style.display = "none";
+      barraTxt.style.display = "block"; barraRolar.style.display = "none";
       areaTxt.style.display = "block";
 
       document.getElementById("nomeTxt").value = "";
       document.getElementById("titulo").textContent = "Nova Cifra";
       editorTxt.value = "Tom: G\n\nG                D\nDigite sua letra aqui\nEm               C\nAlinhando os acordes com espacos";
-      entrarModoEdicaoTxt(true);
-      ajustarAlturaAreas();
+      leitorTxt.style.display = "none";
+      editorTxt.style.display = "block";
+      document.getElementById("btnEditarTxt").style.display = "none";
+      document.getElementById("btnSalvarTxt").style.display = "inline-block";
+      ajustarAltura();
     };
-
-    function entrarModoEdicaoTxt(editar) {
-      if (editar) {
-        leitorTxt.style.display = "none";
-        editorTxt.style.display = "block";
-        document.getElementById("btnEditarTxt").style.display = "none";
-        document.getElementById("btnSalvarTxt").style.display = "inline-block";
-      } else {
-        leitorTxt.textContent = editorTxt.value;
-        editorTxt.style.display = "none";
-        leitorTxt.style.display = "block";
-        document.getElementById("btnEditarTxt").style.display = "inline-block";
-        document.getElementById("btnSalvarTxt").style.display = "none";
-      }
-    }
 
     document.getElementById("btnEditarTxt").onclick = function() {
-      editorTxt.value = leitorTxt.textContent;
-      entrarModoEdicaoTxt(true);
+      pararRolagem();
+      editorTxt.value = textoBrutoAtual;
+      leitorTxt.style.display = "none";
+      editorTxt.style.display = "block";
+      barraRolar.style.display = "none";
+      document.getElementById("btnEditarTxt").style.display = "none";
+      document.getElementById("btnSalvarTxt").style.display = "inline-block";
+      ajustarAltura();
     };
 
-    // Salvar arquivo .txt direto na pasta memorizada do tablet/cartão SD
+    // Salva na pasta CifrasAcustica da Memória Interna (100% gravável no Android 5.1.1)
     document.getElementById("btnSalvarTxt").onclick = function() {
       var nome = document.getElementById("nomeTxt").value.trim();
-      if (!nome) { alert("Digite um nome para a musica antes de salvar."); return; }
+      if (!nome) { alert("Digite o nome da musica antes de salvar."); return; }
       if (!nome.toLowerCase().endsWith(".txt")) nome += ".txt";
       document.getElementById("nomeTxt").value = nome;
       document.getElementById("titulo").textContent = nome;
 
-      var conteudo = editorTxt.value;
-      entrarModoEdicaoTxt(false);
+      textoBrutoAtual = editorTxt.value;
+      renderizarTextoColorido();
+      editorTxt.style.display = "none";
+      leitorTxt.style.display = "block";
+      barraRolar.style.display = "block";
+      document.getElementById("btnEditarTxt").style.display = "inline-block";
+      document.getElementById("btnSalvarTxt").style.display = "none";
+      ajustarAltura();
 
-      if (!window.resolveLocalFileSystemURL) {
-        alert("Visualizacao atualizada (salvamento fisico funciona no app Android).");
-        return;
-      }
+      if (!window.resolveLocalFileSystemURL || !window.cordova || !cordova.file) return;
 
-      var pastaDestino = urlPastaAtualTxt;
-      try { if (!pastaDestino) pastaDestino = localStorage.getItem("ultima_pasta_pdf"); } catch (e) {}
-            if (!pastaDestino && window.cordova && cordova.file) pastaDestino = cordova.file.externalRootDirectory;
-
-      window.resolveLocalFileSystemURL(pastaDestino, function(dirEntry) {
-        dirEntry.getFile(nome, { create: true, exclusive: false }, function(fileEntry) {
-          fileEntry.createWriter(function(writer) {
-            writer.onwriteend = function() {
-              alert("Salvo com sucesso em:\n" + decodeURIComponent(pastaDestino.replace("file://", "")) + nome);
-            };
-            writer.onerror = function(err) {
-              alert("Erro ao gravar arquivo (tente salvar na Memoria Interna): " + err.toString());
-            };
-            var blob = new Blob([conteudo], { type: "text/plain;charset=utf-8" });
-            writer.write(blob);
+      window.resolveLocalFileSystemURL(cordova.file.externalRootDirectory, function(rootDir) {
+        rootDir.getDirectory("CifrasAcustica", { create: true, exclusive: false }, function(pastaCifras) {
+          pastaCifras.getFile(nome, { create: true, exclusive: false }, function(fileEntry) {
+            fileEntry.createWriter(function(writer) {
+              writer.onwriteend = function() {
+                alert("Salvo em Memoria Interna / CifrasAcustica / " + nome);
+              };
+              writer.onerror = function(e) { alert("Erro ao gravar: " + e.toString()); };
+              writer.write(new Blob([textoBrutoAtual], { type: "text/plain;charset=utf-8" }));
+            });
           });
-        }, function(err) { alert("Erro ao criar arquivo: Codigo " + err.code); });
-      }, function() { alert("Nao foi possivel acessar a pasta para salvar."); });
+        });
+      });
     };
 
     document.getElementById("txtMaior").onclick = function() {
-      if (tamanhoFonteTxt < 30) { tamanhoFonteTxt += 2; leitorTxt.style.fontSize = tamanhoFonteTxt + "px"; editorTxt.style.fontSize = tamanhoFonteTxt + "px"; document.getElementById("infoFonteTxt").textContent = tamanhoFonteTxt + "px"; }
+      if (tamTxt < 30) { tamTxt += 2; leitorTxt.style.fontSize = tamTxt + "px"; editorTxt.style.fontSize = tamTxt + "px"; document.getElementById("infoFonteTxt").textContent = tamTxt + "px"; }
     };
     document.getElementById("txtMenor").onclick = function() {
-      if (tamanhoFonteTxt > 10) { tamanhoFonteTxt -= 2; leitorTxt.style.fontSize = tamanhoFonteTxt + "px"; editorTxt.style.fontSize = tamanhoFonteTxt + "px"; document.getElementById("infoFonteTxt").textContent = tamanhoFonteTxt + "px"; }
+      if (tamTxt > 10) { tamTxt -= 2; leitorTxt.style.fontSize = tamTxt + "px"; editorTxt.style.fontSize = tamTxt + "px"; document.getElementById("infoFonteTxt").textContent = tamTxt + "px"; }
     };
 
+    // Explorador de Pastas
     document.getElementById("btnLocais").onclick = function() {
+      pararRolagem();
       if (!window.resolveLocalFileSystemURL) { aviso.style.display = "block"; aviso.textContent = "Disponivel apenas no app Android."; return; }
       var ultima = null;
       try { ultima = localStorage.getItem("ultima_pasta_pdf"); } catch (e) {}
-      if (ultima) { historicoPastas = []; navegarPasta(ultima, true); } else { mostrarUnidades(); }
+      if (ultima) { historicoPastas = []; navegarPasta(ultima); } else { mostrarUnidades(); }
     };
 
     function mostrarUnidades() {
@@ -262,8 +301,9 @@
       explorador.innerHTML = "<div class='cabecalho-exp'><strong>Escolha a unidade:</strong><button type='button' class='azul' id='btnFecharUnid'>Fechar</button></div><div id='listaUnidades'></div>";
       document.getElementById("btnFecharUnid").onclick = fecharExplorador;
 
+      testarEAdicionarUnidade("🎸 Minhas Cifras (CifrasAcustica)", cordova.file.externalRootDirectory + "CifrasAcustica/");
       testarEAdicionarUnidade("📱 Memoria Interna", cordova.file.externalRootDirectory);
-      ["file:///storage/extSdCard/", "file:///storage/sdcard1/", "file:///storage/sdcard0/", "file:///mnt/extSdCard/", "file:///mnt/sdcard2/", "file:///mnt/external_sd/"].forEach(function(u) {
+      ["file:///storage/extSdCard/", "file:///storage/sdcard1/", "file:///storage/sdcard0/", "file:///mnt/extSdCard/"].forEach(function(u) {
         testarEAdicionarUnidade("💾 Cartao SD", u);
       });
       ["file:///storage/", "file:///mnt/"].forEach(function(raiz) {
@@ -287,7 +327,7 @@
           if (!lista || lista.innerHTML.indexOf(dirEntry.nativeURL) !== -1) return;
           var div = document.createElement("div"); div.className = "item-lista pasta";
           div.innerHTML = rotulo + " (" + entries.length + " itens)<span class='sub-url'>" + decodeURIComponent(dirEntry.nativeURL.replace("file://", "")) + "</span>";
-          div.onclick = function() { historicoPastas = []; navegarPasta(dirEntry.nativeURL, false); };
+          div.onclick = function() { historicoPastas = []; navegarPasta(dirEntry.nativeURL); };
           lista.appendChild(div);
         }, function() {});
       }, function() {});
@@ -295,12 +335,11 @@
 
     function fecharExplorador() { explorador.style.display = "none"; }
 
-    function navegarPasta(urlPasta, veioDaMemoria) {
+    function navegarPasta(urlPasta) {
       explorador.style.display = "block"; explorador.innerHTML = "<p>Abrindo pasta...</p>";
       window.resolveLocalFileSystemURL(urlPasta, function(dirEntry) {
         dirEntry.createReader().readEntries(function(entries) {
           try { localStorage.setItem("ultima_pasta_pdf", urlPasta); } catch (e) {}
-          urlPastaAtualTxt = urlPasta;
           var pastas = [], arquivos = [];
           entries.forEach(function(e) {
             if (e.name.charAt(0) === ".") return;
@@ -315,7 +354,7 @@
           var cab = document.createElement("div"); cab.className = "cabecalho-exp";
           var bIni = document.createElement("button"); bIni.type = "button"; bIni.className = "azul"; bIni.textContent = "🏠 Unidades"; bIni.onclick = mostrarUnidades;
           var bVol = document.createElement("button"); bVol.type = "button"; bVol.className = "azul"; bVol.textContent = "⬅ Voltar";
-          bVol.onclick = function() { if (historicoPastas.length > 0) navegarPasta(historicoPastas.pop(), false); else mostrarUnidades(); };
+          bVol.onclick = function() { if (historicoPastas.length > 0) navegarPasta(historicoPastas.pop()); else mostrarUnidades(); };
           var bFech = document.createElement("button"); bFech.type = "button"; bFech.className = "azul"; bFech.textContent = "X"; bFech.onclick = fecharExplorador;
           var info = document.createElement("div"); info.className = "caminho-atual"; info.textContent = decodeURIComponent(urlPasta.replace("file://", ""));
           cab.appendChild(bIni); cab.appendChild(bVol); cab.appendChild(bFech); cab.appendChild(info);
@@ -326,7 +365,7 @@
           }
           pastas.forEach(function(sub) {
             var d = document.createElement("div"); d.className = "item-lista pasta"; d.textContent = "📁 " + sub.name;
-            d.onclick = function() { historicoPastas.push(urlPasta); navegarPasta(sub.nativeURL, false); };
+            d.onclick = function() { historicoPastas.push(urlPasta); navegarPasta(sub.nativeURL); };
             explorador.appendChild(d);
           });
           arquivos.forEach(function(f) {
@@ -336,15 +375,14 @@
             d.onclick = function() { explorador.style.display = "none"; abrirFileEntry(f); };
             explorador.appendChild(d);
           });
-        }, function() { mostrarUnidades(); });
-      }, function() { mostrarUnidades(); });
+        }, mostrarUnidades);
+      }, mostrarUnidades);
     }
 
     function abrirFileEntry(fileEntry) {
       aviso.style.display = "block"; aviso.textContent = "Abrindo " + fileEntry.name + "...";
       nomeArq = fileEntry.name; document.getElementById("titulo").textContent = nomeArq;
       var isTxt = nomeArq.toLowerCase().endsWith(".txt");
-
       fileEntry.file(function(file) {
         var r = new FileReader();
         if (isTxt) {
@@ -352,52 +390,36 @@
           r.readAsText(file, "UTF-8");
         } else {
           r.onload = function(e) { carregarBytesPdf(new Uint8Array(e.target.result)); };
-          r.readAsArrayBuffer(file);
-        }
-      });
-    }
 
-    seletor.onchange = function() {
-      var arq = seletor.files.item(0); if (!arq) return;
-      explorador.style.display = "none"; aviso.style.display = "block";
-      nomeArq = arq.name; document.getElementById("titulo").textContent = nomeArq;
-      var isTxt = nomeArq.toLowerCase().endsWith(".txt");
-      var r = new FileReader();
-      if (isTxt) {
-        r.onload = function(e) { abrirTextoNaTela(nomeArq, e.target.result); };
-        r.readAsText(arq, "UTF-8");
-      } else {
-        r.onload = function(e) { carregarBytesPdf(new Uint8Array(e.target.result)); };
         r.readAsArrayBuffer(arq);
       }
     };
 
     function abrirTextoNaTela(nome, texto) {
-      aviso.style.display = "none";
-      caixa.style.display = "none";
-      barraPdf.style.display = "none";
-      barraTxt.style.display = "block";
-      areaTxt.style.display = "block";
+      modoAtual = "txt";
+      textoBrutoAtual = texto;
+      aviso.style.display = "none"; caixa.style.display = "none"; barraPdf.style.display = "none";
+      barraTxt.style.display = "block"; barraRolar.style.display = "block"; areaTxt.style.display = "block";
       document.getElementById("nomeTxt").value = nome;
-      editorTxt.value = texto;
-      entrarModoEdicaoTxt(false);
-      ajustarAlturaAreas();
+      renderizarTextoColorido();
+      editorTxt.style.display = "none"; leitorTxt.style.display = "block";
+      document.getElementById("btnEditarTxt").style.display = "inline-block";
+      document.getElementById("btnSalvarTxt").style.display = "none";
+      areaTxt.scrollTop = 0;
+      ajustarAltura();
     }
 
     function carregarBytesPdf(dados) {
       pdfjsLib.getDocument(dados).promise.then(function(pdf) {
-        pdfDoc = pdf; angulo = 0;
+        modoAtual = "pdf"; pdfDoc = pdf; angulo = 0;
         var salva = localStorage.getItem("p_" + nomeArq);
         pag = (salva && parseInt(salva, 10) <= pdf.numPages) ? parseInt(salva, 10) : 1;
-        aviso.style.display = "none";
-        areaTxt.style.display = "none";
-        barraTxt.style.display = "none";
-        barraPdf.style.display = "block";
-        caixa.style.display = "block";
-        ajustarAlturaAreas();
+        aviso.style.display = "none"; areaTxt.style.display = "none"; barraTxt.style.display = "none";
+        barraPdf.style.display = "block"; barraRolar.style.display = "block"; caixa.style.display = "block";
+        ajustarAltura();
         pdfDoc.getPage(pag).then(function(p) {
           var larguraTela = (window.innerWidth || document.documentElement.clientWidth || 600) - 16;
-          escala = Math.max(1.2, larguraTela / p.getViewport({ scale: 1.0, rotation: angulo }).width);
+          escala = Math.max(1.4, larguraTela / p.getViewport({ scale: 1.0, rotation: angulo }).width);
           desenhar(pag);
         });
       }).catch(function(err) { aviso.textContent = "Erro PDF: " + err.message; });
@@ -410,7 +432,8 @@
         ctx.putImageData(img, 0, 0);
       } catch (e) {}
     }
-    function desenhar(n) {
+
+    function desenhar(n, cb) {
       if (!pdfDoc) return;
       pdfDoc.getPage(n).then(function(pagina) {
         var vp = pagina.getViewport({ scale: escala, rotation: angulo });
@@ -421,10 +444,63 @@
           document.getElementById("pagInfo").textContent = n + " / " + pdfDoc.numPages;
           document.getElementById("zInfo").textContent = Math.round(escala * 100) + "%";
           try { localStorage.setItem("p_" + nomeArq, n); } catch (e) {}
-          ajustarAlturaAreas();
+          ajustarAltura();
+          if (cb) cb();
         });
       });
     }
+
+    document.getElementById("btnRolar").onclick = function() {
+      if (modoAtual === "nenhum") return;
+      var vel = parseInt(document.getElementById("velRolar").value, 10) || 2;
+      if (vel < 1) vel = 1; if (vel > 10) vel = 10;
+
+      if (modoAtual === "pdf" && pdfDoc && escala < 1.5) {
+        escala = 1.5;
+        desenhar(pag);
+      }
+
+      document.body.classList.add("tela-cheia");
+      ajustarAltura();
+      acumuladorScroll = 0;
+      if (timerRolar) clearInterval(timerRolar);
+      var passo = vel * 0.4;
+
+      timerRolar = setInterval(function() {
+        if (trocandoPagina) return;
+        var alvo = (modoAtual === "txt") ? areaTxt : caixa;
+        var maxScroll = alvo.scrollHeight - alvo.clientHeight;
+
+        if (maxScroll > 2 && alvo.scrollTop < maxScroll - 1) {
+          acumuladorScroll += passo;
+          if (acumuladorScroll >= 1) {
+            var px = Math.floor(acumuladorScroll);
+            alvo.scrollTop += px;
+            acumuladorScroll -= px;
+          }
+        } else if (modoAtual === "pdf" && maxScroll > 2 && alvo.scrollTop >= maxScroll - 1 && pag < pdfDoc.numPages) {
+          trocandoPagina = true; pag++;
+          desenhar(pag, function() { caixa.scrollTop = 0; acumuladorScroll = 0; trocandoPagina = false; });
+        }
+      }, 50);
+    };
+
+    function pararRolagem() {
+      if (timerRolar) { clearInterval(timerRolar); timerRolar = null; }
+      document.body.classList.remove("tela-cheia");
+      ajustarAltura();
+    }
+
+    var ultToque = 0;
+    function checarDuploToque() {
+      var agora = new Date().getTime();
+      if (agora - ultToque < 350 && document.body.classList.contains("tela-cheia")) pararRolagem();
+      ultToque = agora;
+    }
+    caixa.ondblclick = function() { if (document.body.classList.contains("tela-cheia")) pararRolagem(); };
+    areaTxt.ondblclick = function() { if (document.body.classList.contains("tela-cheia")) pararRolagem(); };
+    caixa.addEventListener("touchend", checarDuploToque, false);
+    areaTxt.addEventListener("touchend", checarDuploToque, false);
 
     document.getElementById("ajustar").onclick = function() {
       if (!pdfDoc) return;
@@ -443,74 +519,6 @@
     document.addEventListener("deviceready", function() {
       if (window.plugins && window.plugins.insomnia) window.plugins.insomnia.keepAwake();
     }, false);
-
-    var painelTxt = document.getElementById("painelTxt");
-    var leitorTxt = document.getElementById("leitorTxt");
-    var editorTxt = document.getElementById("editorTxt");
-    var tamTxt = 16;
-
-       document.getElementById("btnNovoTxt").onclick = function() {
-      if (explorador) explorador.style.display = "none";
-      if (aviso) aviso.style.display = "none";
-      if (caixa) caixa.style.display = "none";
-      var bPdf = document.getElementById("barra") || document.getElementById("barraPdf");
-      if (bPdf) bPdf.style.display = "none";
-
-      painelTxt.style.display = "block";
-      document.getElementById("nomeTxt").value = "";
-      document.getElementById("titulo").textContent = "Nova Cifra";
-      editorTxt.value = "Tom: G\n\nG                D\nDigite sua letra aqui\nEm               C\nAlinhando os acordes com espacos";
-      leitorTxt.style.display = "none";
-      editorTxt.style.display = "block";
-      editorTxt.focus();
-    };
-
-
-    document.getElementById("btnEditarTxt").onclick = function() {
-      editorTxt.value = leitorTxt.textContent;
-      leitorTxt.style.display = "none";
-      editorTxt.style.display = "block";
-    };
-
-    document.getElementById("txtMaior").onclick = function() {
-      if (tamTxt < 30) { tamTxt += 2; leitorTxt.style.fontSize = tamTxt + "px"; editorTxt.style.fontSize = tamTxt + "px"; }
-    };
-    document.getElementById("txtMenor").onclick = function() {
-      if (tamTxt > 10) { tamTxt -= 2; leitorTxt.style.fontSize = tamTxt + "px"; editorTxt.style.fontSize = tamTxt + "px"; }
-    };
-
-    document.getElementById("btnSalvarTxt").onclick = function() {
-      var nome = document.getElementById("nomeTxt").value.trim();
-      if (!nome) { alert("Digite o nome da musica."); return; }
-      if (!nome.toLowerCase().endsWith(".txt")) nome += ".txt";
-      document.getElementById("nomeTxt").value = nome;
-      document.getElementById("titulo").textContent = nome;
-
-      var texto = editorTxt.value;
-      leitorTxt.textContent = texto;
-      editorTxt.style.display = "none";
-      leitorTxt.style.display = "block";
-
-      var pasta = null;
-      try { pasta = localStorage.getItem("ultima_pasta_pdf"); } catch (e) {}
-      if (!pasta && window.cordova && cordova.file) pasta = cordova.file.externalRootDirectory;
-
-      if (window.resolveLocalFileSystemURL && pasta) {
-        window.resolveLocalFileSystemURL(pasta, function(dirEntry) {
-          dirEntry.getFile(nome, { create: true, exclusive: false }, function(fileEntry) {
-            fileEntry.createWriter(function(writer) {
-              writer.onwriteend = function() { alert("Cifra salva: " + nome); };
-              writer.onerror = function() { alert("Erro ao salvar no Cartao SD. Selecione a Memoria Interna em Pastas para salvar."); };
-              writer.write(new Blob([texto], { type: "text/plain;charset=utf-8" }));
-            });
-          });
-        });
-      }
-    };
-
-    
   </script>
 </body>
 </html>
-
-
