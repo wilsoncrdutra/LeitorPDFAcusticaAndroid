@@ -20,14 +20,15 @@
     .linha { margin: 4px 0; display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; align-items: center; }
     input[type="number"] { width: 50px; padding: 6px; text-align: center; border-radius: 4px; border: 1px solid #ccc; }
     #aviso { margin: 10px; padding: 10px; background: #fff3cd; color: #856404; border-radius: 6px; font-size: 13px; }
-    #explorador { display: none; margin: 8px; background: #fff; border-radius: 8px; padding: 10px; text-align: left; max-height: 400px; overflow-y: scroll; }
+    #explorador { display: none; margin: 8px; background: #fff; border-radius: 8px; padding: 10px; text-align: left; max-height: 420px; overflow-y: scroll; }
     body.noite #explorador { background: #1e1e1e; }
-    .cabecalho-exp { display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; border-bottom: 2px solid #1976d2; margin-bottom: 8px; gap: 5px; }
-    .caminho-atual { font-size: 11px; color: #666; word-break: break-all; flex: 1; }
+    .cabecalho-exp { display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; border-bottom: 2px solid #1976d2; margin-bottom: 8px; gap: 6px; flex-wrap: wrap; }
+    .caminho-atual { font-size: 11px; color: #666; word-break: break-all; width: 100%; margin-top: 4px; }
     .item-lista { padding: 12px 8px; border-bottom: 1px solid #eee; cursor: pointer; font-size: 14px; }
     body.noite .item-lista { border-bottom-color: #333; }
     .pasta { font-weight: bold; color: #1976d2; }
     body.noite .pasta { color: #90caf9; }
+    .sub-url { display: block; font-size: 11px; color: #777; font-weight: normal; margin-top: 2px; }
     #caixaCanvas { width: 100%; overflow: scroll; -webkit-overflow-scrolling: touch; padding: 4px; }
     canvas { display: block; margin: 0 auto; background: #fff; }
     body.tela-cheia .topo, body.tela-cheia #barra, body.tela-cheia #explorador { display: none !important; }
@@ -111,25 +112,48 @@
 
     function mostrarUnidades() {
       historicoPastas = []; explorador.style.display = "block";
-      explorador.innerHTML = "<div class='cabecalho-exp'><strong>Escolha o local:</strong><button type='button' class='azul' onclick='fecharExplorador()'>X</button></div>";
-      adicionarUnidade("📱 Memoria Interna", cordova.file.externalRootDirectory);
-      window.resolveLocalFileSystemURL("file:///storage/", function(s) {
-        s.createReader().readEntries(function(entries) {
-          entries.forEach(function(e) {
-            if (e.isDirectory && e.name.toLowerCase() !== "emulated" && e.name.toLowerCase() !== "self") adicionarUnidade("💾 Cartao SD (" + e.name + ")", e.nativeURL);
+      explorador.innerHTML = "<div class='cabecalho-exp'><strong>Escolha a unidade:</strong><button type='button' class='azul' id='btnFecharUnid'>Fechar</button></div><div id='listaUnidades'></div>";
+      document.getElementById("btnFecharUnid").onclick = fecharExplorador;
+
+      testarEAdicionarUnidade("📱 Memoria Interna", cordova.file.externalRootDirectory);
+
+      var possiveis = [
+        "file:///storage/extSdCard/",
+        "file:///storage/sdcard1/",
+        "file:///storage/sdcard0/",
+        "file:///mnt/extSdCard/",
+        "file:///mnt/sdcard2/",
+        "file:///mnt/external_sd/"
+      ];
+      possiveis.forEach(function(u) { testarEAdicionarUnidade("💾 Cartao SD", u); });
+
+      ["file:///storage/", "file:///mnt/"].forEach(function(raiz) {
+        window.resolveLocalFileSystemURL(raiz, function(dir) {
+          dir.createReader().readEntries(function(entries) {
+            entries.forEach(function(e) {
+              var n = e.name.toLowerCase();
+              if (e.isDirectory && n !== "emulated" && n !== "self" && n !== "asec" && n !== "obb" && n !== "secure") {
+                testarEAdicionarUnidade("💾 Unidade (" + e.name + ")", e.nativeURL);
+              }
+            });
           });
-        });
-      });
-      ["file:///storage/sdcard1/", "file:///storage/extSdCard/", "file:///mnt/extSdCard/"].forEach(function(u) {
-        window.resolveLocalFileSystemURL(u, function(d) { adicionarUnidade("💾 Cartao SD (" + d.name + ")", d.nativeURL); }, function() {});
+        }, function() {});
       });
     }
 
-    function adicionarUnidade(rotulo, url) {
-      if (explorador.innerHTML.indexOf(url) !== -1) return;
-      var div = document.createElement("div"); div.className = "item-lista pasta"; div.textContent = rotulo;
-      div.onclick = function() { historicoPastas = []; navegarPasta(url, false); };
-      explorador.appendChild(div);
+    // Só exibe na lista se a unidade realmente puder ser lida pelo tablet
+    function testarEAdicionarUnidade(rotulo, url) {
+      window.resolveLocalFileSystemURL(url, function(dirEntry) {
+        dirEntry.createReader().readEntries(function(entries) {
+          var lista = document.getElementById("listaUnidades");
+          if (!lista || lista.innerHTML.indexOf(dirEntry.nativeURL) !== -1) return;
+          var div = document.createElement("div");
+          div.className = "item-lista pasta";
+          div.innerHTML = rotulo + " (" + entries.length + " itens)<span class='sub-url'>" + decodeURIComponent(dirEntry.nativeURL.replace("file://", "")) + "</span>";
+          div.onclick = function() { historicoPastas = []; navegarPasta(dirEntry.nativeURL, false); };
+          lista.appendChild(div);
+        }, function() {});
+      }, function() {});
     }
 
     function fecharExplorador() { explorador.style.display = "none"; }
@@ -150,18 +174,34 @@
 
           explorador.innerHTML = "";
           var cab = document.createElement("div"); cab.className = "cabecalho-exp";
-          var bIni = document.createElement("button"); bIni.type = "button"; bIni.className = "azul"; bIni.textContent = "🏠"; bIni.onclick = mostrarUnidades;
-          var bVol = document.createElement("button"); bVol.type = "button"; bVol.className = "azul"; bVol.textContent = "⬅";
+
+          var bIni = document.createElement("button");
+          bIni.type = "button"; bIni.className = "azul"; bIni.textContent = "🏠 Unidades";
+          bIni.onclick = mostrarUnidades;
+
+          var bVol = document.createElement("button");
+          bVol.type = "button"; bVol.className = "azul"; bVol.textContent = "⬅ Voltar";
           bVol.onclick = function() {
             if (historicoPastas.length > 0) navegarPasta(historicoPastas.pop(), false);
-            else dirEntry.getParent(function(p) { navegarPasta(p.nativeURL, false); }, mostrarUnidades);
+            else mostrarUnidades();
           };
-          var info = document.createElement("span"); info.className = "caminho-atual"; info.textContent = decodeURIComponent(urlPasta.replace("file://", ""));
-          var bFech = document.createElement("button"); bFech.type = "button"; bFech.className = "azul"; bFech.textContent = "X"; bFech.onclick = fecharExplorador;
-          cab.appendChild(bIni); cab.appendChild(bVol); cab.appendChild(info); cab.appendChild(bFech);
+          var bFech = document.createElement("button");
+          bFech.type = "button"; bFech.className = "azul"; bFech.textContent = "X";
+          bFech.onclick = fecharExplorador;
+
+          var info = document.createElement("div");
+          info.className = "caminho-atual";
+          info.textContent = decodeURIComponent(urlPasta.replace("file://", ""));
+
+          cab.appendChild(bIni); cab.appendChild(bVol); cab.appendChild(bFech); cab.appendChild(info);
           explorador.appendChild(cab);
 
-          if (pastas.length === 0 && pdfs.length === 0) { explorador.innerHTML += "<p>Pasta vazia.</p>"; return; }
+          if (pastas.length === 0 && pdfs.length === 0) {
+            var vazio = document.createElement("p");
+            vazio.textContent = "Pasta vazia.";
+            explorador.appendChild(vazio);
+            return;
+          }
           pastas.forEach(function(sub) {
             var d = document.createElement("div"); d.className = "item-lista pasta"; d.textContent = "📁 " + sub.name;
             d.onclick = function() { historicoPastas.push(urlPasta); navegarPasta(sub.nativeURL, false); };
@@ -169,11 +209,11 @@
           });
           pdfs.forEach(function(f) {
             var d = document.createElement("div"); d.className = "item-lista"; d.textContent = "📄 " + f.name;
-                        d.onclick = function() { explorador.style.display = "none"; abrirFileEntry(f); };
+            d.onclick = function() { explorador.style.display = "none"; abrirFileEntry(f); };
             explorador.appendChild(d);
           });
-        }, function() { if (veioDaMemoria) mostrarUnidades(); });
-      }, function() { if (veioDaMemoria) mostrarUnidades(); });
+        }, function() { mostrarUnidades(); });
+      }, function() { mostrarUnidades(); });
     }
 
     function abrirFileEntry(fileEntry) {
