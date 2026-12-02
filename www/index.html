@@ -420,6 +420,13 @@
     };
     document.getElementById("zMais").onclick = function() { if (pdfDoc && escala < 3.5) { escala += 0.25; desenhar(pag); } };
     document.getElementById("zMenos").onclick = function() { if (pdfDoc && escala > 0.4) { escala -= 0.25; desenhar(pag); } };
+
+      // Mantém a tela do tablet sempre ligada enquanto o app estiver aberto
+      document.addEventListener("deviceready", function() {
+      if (window.plugins && window.plugins.insomnia) {
+        window.plugins.insomnia.keepAwake();
+      }
+    }, false);
   </script>
 </body>
 </html>
