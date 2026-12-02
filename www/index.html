@@ -118,6 +118,19 @@
 
   <div id="caixaCanvas"><canvas id="folha"></canvas></div>
 
+  <div id="painelTxt" style="display:none; padding:8px; text-align:left;">
+    <div style="display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; align-items:center;">
+      <input type="text" id="nomeTxt" placeholder="Nome da musica.txt" style="flex:1; min-width:140px; padding:8px; border-radius:5px; border:1px solid #ccc;">
+      <button type="button" class="azul" id="txtMenor">A-</button>
+      <button type="button" class="azul" id="txtMaior">A+</button>
+      <button type="button" class="azul" id="btnEditarTxt">✏️ Editar</button>
+      <button type="button" class="verde" id="btnSalvarTxt">💾 Salvar</button>
+    </div>
+    <pre id="leitorTxt" style="display:none; font-family:'Courier New',Courier,monospace; white-space:pre; overflow-x:auto; background:#fff; color:#111; padding:12px; border-radius:8px; font-size:16px; line-height:1.45; margin:0;"></pre>
+    <textarea id="editorTxt" spellcheck="false" style="width:100%; height:320px; font-family:'Courier New',Courier,monospace; font-size:15px; line-height:1.4; padding:10px; border-radius:8px; border:1px solid #1976d2; white-space:pre; overflow-x:auto;"></textarea>
+  </div>
+
+
   <div id="areaTxt">
     <pre id="leitorTxt"></pre>
     <textarea id="editorTxt" spellcheck="false" placeholder="Digite a cifra e a letra aqui usando espacos para alinhar os acordes..."></textarea>
@@ -430,6 +443,68 @@
     document.addEventListener("deviceready", function() {
       if (window.plugins && window.plugins.insomnia) window.plugins.insomnia.keepAwake();
     }, false);
+
+    var painelTxt = document.getElementById("painelTxt");
+    var leitorTxt = document.getElementById("leitorTxt");
+    var editorTxt = document.getElementById("editorTxt");
+    var tamTxt = 16;
+
+    document.getElementById("btnNovoTxt").onclick = function() {
+      explorador.style.display = "none";
+      aviso.style.display = "none";
+      caixa.style.display = "none";
+      document.getElementById("barra").style.display = "none";
+      painelTxt.style.display = "block";
+      document.getElementById("nomeTxt").value = "";
+      document.getElementById("titulo").textContent = "Nova Cifra";
+      editorTxt.value = "Tom: G\n\nG                D\nDigite sua letra aqui\nEm               C\nAlinhando os acordes com espacos";
+      leitorTxt.style.display = "none";
+      editorTxt.style.display = "block";
+    };
+
+    document.getElementById("btnEditarTxt").onclick = function() {
+      editorTxt.value = leitorTxt.textContent;
+      leitorTxt.style.display = "none";
+      editorTxt.style.display = "block";
+    };
+
+    document.getElementById("txtMaior").onclick = function() {
+      if (tamTxt < 30) { tamTxt += 2; leitorTxt.style.fontSize = tamTxt + "px"; editorTxt.style.fontSize = tamTxt + "px"; }
+    };
+    document.getElementById("txtMenor").onclick = function() {
+      if (tamTxt > 10) { tamTxt -= 2; leitorTxt.style.fontSize = tamTxt + "px"; editorTxt.style.fontSize = tamTxt + "px"; }
+    };
+
+    document.getElementById("btnSalvarTxt").onclick = function() {
+      var nome = document.getElementById("nomeTxt").value.trim();
+      if (!nome) { alert("Digite o nome da musica."); return; }
+      if (!nome.toLowerCase().endsWith(".txt")) nome += ".txt";
+      document.getElementById("nomeTxt").value = nome;
+      document.getElementById("titulo").textContent = nome;
+
+      var texto = editorTxt.value;
+      leitorTxt.textContent = texto;
+      editorTxt.style.display = "none";
+      leitorTxt.style.display = "block";
+
+      var pasta = null;
+      try { pasta = localStorage.getItem("ultima_pasta_pdf"); } catch (e) {}
+      if (!pasta && window.cordova && cordova.file) pasta = cordova.file.externalRootDirectory;
+
+      if (window.resolveLocalFileSystemURL && pasta) {
+        window.resolveLocalFileSystemURL(pasta, function(dirEntry) {
+          dirEntry.getFile(nome, { create: true, exclusive: false }, function(fileEntry) {
+            fileEntry.createWriter(function(writer) {
+              writer.onwriteend = function() { alert("Cifra salva: " + nome); };
+              writer.onerror = function() { alert("Erro ao salvar no Cartao SD. Selecione a Memoria Interna em Pastas para salvar."); };
+              writer.write(new Blob([texto], { type: "text/plain;charset=utf-8" }));
+            });
+          });
+        });
+      }
+    };
+
+    
   </script>
 </body>
 </html>
