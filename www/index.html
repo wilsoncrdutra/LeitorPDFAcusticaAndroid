@@ -207,6 +207,7 @@
     }
 
     document.getElementById("corAcorde").onchange = function() {
+
             try { localStorage.setItem("cor_cifra", this.value); } catch (e) {}
       renderizarTextoColorido();
     };
@@ -390,7 +391,6 @@
           r.readAsText(file, "UTF-8");
         } else {
           r.onload = function(e) { carregarBytesPdf(new Uint8Array(e.target.result)); };
-
         r.readAsArrayBuffer(arq);
       }
     };
