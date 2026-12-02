@@ -28,21 +28,9 @@
     body.noite .item-lista { border-bottom-color: #333; }
     .pasta { font-weight: bold; color: #1976d2; }
     body.noite .pasta { color: #90caf9; }
-
-    /* Caixa de leitura com rolagem garantida no Android 5.1.1 */
-    #caixaCanvas {
-      width: 100%;
-      overflow-x: scroll;
-      overflow-y: scroll;
-      -webkit-overflow-scrolling: touch;
-      padding: 4px;
-      position: relative;
-    }
+    #caixaCanvas { width: 100%; overflow: scroll; -webkit-overflow-scrolling: touch; padding: 4px; }
     canvas { display: block; margin: 0 auto; background: #fff; }
-
-    body.tela-cheia .topo,
-    body.tela-cheia #barra,
-    body.tela-cheia #explorador { display: none !important; }
+    body.tela-cheia .topo, body.tela-cheia #barra, body.tela-cheia #explorador { display: none !important; }
   </style>
 </head>
 <body>
@@ -85,15 +73,12 @@
   <div id="caixaCanvas"><canvas id="folha"></canvas></div>
 
   <script>
-    var aviso = document.getElementById("aviso");
-    var explorador = document.getElementById("explorador");
-    var pdfDoc = null, pag = 1, escala = 1.2, angulo = 0, nomeArq = "";
+    var aviso = document.getElementById("aviso"), explorador = document.getElementById("explorador");
+    var pdfDoc = null, pag = 1, escala = 1.5, angulo = 0, nomeArq = "";
     var canvas = document.getElementById("folha"), ctx = canvas.getContext("2d");
     var caixa = document.getElementById("caixaCanvas"), seletor = document.getElementById("seletor");
-    var timerRolar = null, trocandoPagina = false, acumuladorScroll = 0;
-    var historicoPastas = [];
+    var timerRolar = null, trocandoPagina = false, acumuladorScroll = 0, historicoPastas = [];
 
-    // Calcula altura exata em pixels para o Android 5.1.1 sempre permitir rolar com o dedo
     function ajustarAlturaCaixa() {
       var altTela = window.innerHeight || document.documentElement.clientHeight || 600;
       if (document.body.classList.contains("tela-cheia")) {
@@ -113,47 +98,28 @@
       aviso.textContent = "Toque em 'Pastas' para abrir seus PDFs.";
     }
 
-    document.getElementById("btnNoite").onclick = function() {
-      document.body.classList.toggle("noite");
-      if (pdfDoc) desenhar(pag);
-    };
-
+    document.getElementById("btnNoite").onclick = function() { document.body.classList.toggle("noite"); if (pdfDoc) desenhar(pag); };
     document.getElementById("btnAbrir").onclick = function() { pararRolagem(); seletor.click(); };
 
     document.getElementById("btnLocais").onclick = function() {
       pararRolagem();
-      if (!window.resolveLocalFileSystemURL) {
-        aviso.style.display = "block";
-        aviso.textContent = "Disponivel apenas no app Android.";
-        return;
-      }
+      if (!window.resolveLocalFileSystemURL) { aviso.style.display = "block"; aviso.textContent = "Disponivel apenas no app Android."; return; }
       var ultima = null;
       try { ultima = localStorage.getItem("ultima_pasta_pdf"); } catch (e) {}
-      if (ultima) {
-        historicoPastas = [];
-        navegarPasta(ultima, true);
-      } else {
-        mostrarUnidades();
-      }
+      if (ultima) { historicoPastas = []; navegarPasta(ultima, true); } else { mostrarUnidades(); }
     };
 
     function mostrarUnidades() {
-      historicoPastas = [];
-      explorador.style.display = "block";
+      historicoPastas = []; explorador.style.display = "block";
       explorador.innerHTML = "<div class='cabecalho-exp'><strong>Escolha o local:</strong><button type='button' class='azul' onclick='fecharExplorador()'>X</button></div>";
       adicionarUnidade("📱 Memoria Interna", cordova.file.externalRootDirectory);
-
-      window.resolveLocalFileSystemURL("file:///storage/", function(storageDir) {
-        storageDir.createReader().readEntries(function(entries) {
-          entries.forEach(function(entry) {
-            var n = entry.name.toLowerCase();
-            if (entry.isDirectory && n !== "emulated" && n !== "self") {
-              adicionarUnidade("💾 Cartao SD (" + entry.name + ")", entry.nativeURL);
-            }
+      window.resolveLocalFileSystemURL("file:///storage/", function(s) {
+        s.createReader().readEntries(function(entries) {
+          entries.forEach(function(e) {
+            if (e.isDirectory && e.name.toLowerCase() !== "emulated" && e.name.toLowerCase() !== "self") adicionarUnidade("💾 Cartao SD (" + e.name + ")", e.nativeURL);
           });
         });
       });
-
       ["file:///storage/sdcard1/", "file:///storage/extSdCard/", "file:///mnt/extSdCard/"].forEach(function(u) {
         window.resolveLocalFileSystemURL(u, function(d) { adicionarUnidade("💾 Cartao SD (" + d.name + ")", d.nativeURL); }, function() {});
       });
@@ -161,9 +127,7 @@
 
     function adicionarUnidade(rotulo, url) {
       if (explorador.innerHTML.indexOf(url) !== -1) return;
-      var div = document.createElement("div");
-      div.className = "item-lista pasta";
-      div.textContent = rotulo;
+      var div = document.createElement("div"); div.className = "item-lista pasta"; div.textContent = rotulo;
       div.onclick = function() { historicoPastas = []; navegarPasta(url, false); };
       explorador.appendChild(div);
     }
@@ -171,63 +135,41 @@
     function fecharExplorador() { explorador.style.display = "none"; }
 
     function navegarPasta(urlPasta, veioDaMemoria) {
-      explorador.style.display = "block";
-      explorador.innerHTML = "<p>Abrindo pasta...</p>";
-
+      explorador.style.display = "block"; explorador.innerHTML = "<p>Abrindo pasta...</p>";
       window.resolveLocalFileSystemURL(urlPasta, function(dirEntry) {
         dirEntry.createReader().readEntries(function(entries) {
           try { localStorage.setItem("ultima_pasta_pdf", urlPasta); } catch (e) {}
           var pastas = [], pdfs = [];
-          entries.forEach(function(entry) {
-            if (entry.name.charAt(0) === ".") return;
-            if (entry.isDirectory) pastas.push(entry);
-            else if (entry.isFile && entry.name.toLowerCase().endsWith(".pdf")) pdfs.push(entry);
+          entries.forEach(function(e) {
+            if (e.name.charAt(0) === ".") return;
+            if (e.isDirectory) pastas.push(e);
+            else if (e.isFile && e.name.toLowerCase().endsWith(".pdf")) pdfs.push(e);
           });
           pastas.sort(function(a, b) { return a.name.localeCompare(b.name); });
           pdfs.sort(function(a, b) { return a.name.localeCompare(b.name); });
 
           explorador.innerHTML = "";
-          var cab = document.createElement("div");
-          cab.className = "cabecalho-exp";
-
-          var bIni = document.createElement("button");
-          bIni.type = "button"; bIni.className = "azul"; bIni.textContent = "🏠";
-          bIni.onclick = mostrarUnidades;
-
-          var bVol = document.createElement("button");
-          bVol.type = "button"; bVol.className = "azul"; bVol.textContent = "⬅";
+          var cab = document.createElement("div"); cab.className = "cabecalho-exp";
+          var bIni = document.createElement("button"); bIni.type = "button"; bIni.className = "azul"; bIni.textContent = "🏠"; bIni.onclick = mostrarUnidades;
+          var bVol = document.createElement("button"); bVol.type = "button"; bVol.className = "azul"; bVol.textContent = "⬅";
           bVol.onclick = function() {
             if (historicoPastas.length > 0) navegarPasta(historicoPastas.pop(), false);
             else dirEntry.getParent(function(p) { navegarPasta(p.nativeURL, false); }, mostrarUnidades);
           };
-
-          var info = document.createElement("span");
-          info.className = "caminho-atual";
-          info.textContent = decodeURIComponent(urlPasta.replace("file://", ""));
-
-          var bFech = document.createElement("button");
-          bFech.type = "button"; bFech.className = "azul"; bFech.textContent = "X";
-          bFech.onclick = fecharExplorador;
-
+          var info = document.createElement("span"); info.className = "caminho-atual"; info.textContent = decodeURIComponent(urlPasta.replace("file://", ""));
+          var bFech = document.createElement("button"); bFech.type = "button"; bFech.className = "azul"; bFech.textContent = "X"; bFech.onclick = fecharExplorador;
           cab.appendChild(bIni); cab.appendChild(bVol); cab.appendChild(info); cab.appendChild(bFech);
           explorador.appendChild(cab);
 
-          if (pastas.length === 0 && pdfs.length === 0) {
-            explorador.innerHTML += "<p>Pasta vazia.</p>";
-            return;
-          }
+          if (pastas.length === 0 && pdfs.length === 0) { explorador.innerHTML += "<p>Pasta vazia.</p>"; return; }
           pastas.forEach(function(sub) {
-            var d = document.createElement("div");
-            d.className = "item-lista pasta";
-            d.textContent = "📁 " + sub.name;
+            var d = document.createElement("div"); d.className = "item-lista pasta"; d.textContent = "📁 " + sub.name;
             d.onclick = function() { historicoPastas.push(urlPasta); navegarPasta(sub.nativeURL, false); };
             explorador.appendChild(d);
           });
           pdfs.forEach(function(f) {
-            var d = document.createElement("div");
-            d.className = "item-lista";
-            d.textContent = "📄 " + f.name;
-            d.onclick = function() { explorador.style.display = "none"; abrirFileEntry(f); };
+            var d = document.createElement("div"); d.className = "item-lista"; d.textContent = "📄 " + f.name;
+                        d.onclick = function() { explorador.style.display = "none"; abrirFileEntry(f); };
             explorador.appendChild(d);
           });
         }, function() { if (veioDaMemoria) mostrarUnidades(); });
@@ -238,41 +180,37 @@
       aviso.style.display = "block"; aviso.textContent = "Abrindo " + fileEntry.name + "...";
       nomeArq = fileEntry.name; document.getElementById("titulo").textContent = nomeArq;
       fileEntry.file(function(file) {
-        var r = new FileReader();
-        r.onload = function(e) { carregarBytesPdf(new Uint8Array(e.target.result)); };
-        r.readAsArrayBuffer(file);
+        var r = new FileReader(); r.onload = function(e) { carregarBytesPdf(new Uint8Array(e.target.result)); }; r.readAsArrayBuffer(file);
       });
     }
 
     seletor.onchange = function() {
-      var arq = seletor.files.item(0);
-      if (!arq) return;
+      var arq = seletor.files.item(0); if (!arq) return;
       explorador.style.display = "none"; aviso.style.display = "block";
       nomeArq = arq.name; document.getElementById("titulo").textContent = nomeArq;
-      var r = new FileReader();
-      r.onload = function(e) { carregarBytesPdf(new Uint8Array(e.target.result)); };
-      r.readAsArrayBuffer(arq);
+      var r = new FileReader(); r.onload = function(e) { carregarBytesPdf(new Uint8Array(e.target.result)); }; r.readAsArrayBuffer(arq);
     };
 
     function carregarBytesPdf(dados) {
       pdfjsLib.getDocument(dados).promise.then(function(pdf) {
-        pdfDoc = pdf; angulo = 0; escala = 1.2;
+        pdfDoc = pdf; angulo = 0;
         var salva = localStorage.getItem("p_" + nomeArq);
         pag = (salva && parseInt(salva, 10) <= pdf.numPages) ? parseInt(salva, 10) : 1;
         aviso.style.display = "none";
         document.getElementById("barra").style.display = "block";
         ajustarAlturaCaixa();
-        desenhar(pag);
+        pdfDoc.getPage(pag).then(function(p) {
+          var larguraTela = (window.innerWidth || document.documentElement.clientWidth || 600) - 16;
+          escala = Math.max(1.2, larguraTela / p.getViewport({ scale: 1.0, rotation: angulo }).width);
+          desenhar(pag);
+        });
       }).catch(function(err) { aviso.textContent = "Erro PDF: " + err.message; });
     }
 
     function aplicarNoite() {
       try {
-        var img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        var d = img.data;
-        for (var i = 0; i < d.length; i += 4) {
-          d[i] = 240 - d[i]; d[i+1] = 240 - d[i+1]; d[i+2] = 240 - d[i+2];
-        }
+        var img = ctx.getImageData(0, 0, canvas.width, canvas.height); var d = img.data;
+        for (var i = 0; i < d.length; i += 4) { d[i] = 240 - d[i]; d[i+1] = 240 - d[i+1]; d[i+2] = 240 - d[i+2]; }
         ctx.putImageData(img, 0, 0);
       } catch (e) {}
     }
@@ -282,12 +220,11 @@
       pdfDoc.getPage(n).then(function(pagina) {
         var vp = pagina.getViewport({ scale: escala, rotation: angulo });
         canvas.height = vp.height; canvas.width = vp.width;
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
         pagina.render({ canvasContext: ctx, viewport: vp }).promise.then(function() {
           if (document.body.classList.contains("noite")) aplicarNoite();
           document.getElementById("pagInfo").textContent = n + " / " + pdfDoc.numPages;
-          document.getElementById("zInfo").textContent = Math.round((escala / 1.2) * 100) + "%";
+          document.getElementById("zInfo").textContent = Math.round(escala * 100) + "%";
           try { localStorage.setItem("p_" + nomeArq, n); } catch (e) {}
           ajustarAlturaCaixa();
           if (cb) cb();
@@ -308,23 +245,16 @@
       timerRolar = setInterval(function() {
         if (trocandoPagina) return;
         var maxScroll = caixa.scrollHeight - caixa.clientHeight;
-        if (maxScroll > 5 && caixa.scrollTop >= maxScroll - 2) {
-          if (pag < pdfDoc.numPages) {
-            trocandoPagina = true; pag++;
-            desenhar(pag, function() { caixa.scrollTop = 0; acumuladorScroll = 0; trocandoPagina = false; });
-          } else { pararRolagem(); }
-        } else if (maxScroll <= 5) {
-          if (pag < pdfDoc.numPages) {
-            trocandoPagina = true;
-            setTimeout(function() { pag++; desenhar(pag, function() { caixa.scrollTop = 0; trocandoPagina = false; }); }, 4000);
-          } else { pararRolagem(); }
-        } else {
+        if (maxScroll > 2 && caixa.scrollTop < maxScroll - 1) {
           acumuladorScroll += passo;
           if (acumuladorScroll >= 1) {
             var px = Math.floor(acumuladorScroll);
             caixa.scrollTop += px;
             acumuladorScroll -= px;
           }
+        } else if (maxScroll > 2 && caixa.scrollTop >= maxScroll - 1 && pag < pdfDoc.numPages) {
+          trocandoPagina = true; pag++;
+          desenhar(pag, function() { caixa.scrollTop = 0; acumuladorScroll = 0; trocandoPagina = false; });
         }
       }, 50);
     };
@@ -366,3 +296,4 @@
   </script>
 </body>
 </html>
+
