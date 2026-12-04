@@ -366,7 +366,7 @@ if (!sets[escolha]) sets[escolha] = [];
 sets[escolha].push({ nome: nomeArqAdd, url: urlAdd });
 gravarSetlists(sets);
 alert("Adicionado a '" + escolha + "'!");
-}
+
 document.getElementById("btnAddSetAtual").onclick = function () {
   if (!nomeArq || !urlArqAtual) { alert("Salve a cifra primeiro antes de adicionar ao Setlist."); return; }
   adicionarAoSetlist(nomeArq, urlArqAtual);
