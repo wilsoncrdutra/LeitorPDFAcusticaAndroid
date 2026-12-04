@@ -39,11 +39,17 @@ function moverNota(nota, semi) {
 }
 
 function transporAcorde(ac, semi) {
-  return ac.replace(/^([A-G][#b]?)(.*?)(\/([A-G][#b]?))?$/, function(_, n1, meio, barra, n2) {
-    var r = moverNota(n1, semi) + (meio || "");
-    if (n2) r += "/" + moverNota(n2, semi);
-    return r;
+  var partes = ac.split("/");
+  var principal = partes[0].replace(/^([A-G][#b]?)(.*)$/, function(_, nota, resto) {
+    return moverNota(nota, semi) + (resto || "");
   });
+  if (partes.length > 1) {
+    var baixo = partes[1].replace(/^([A-G][#b]?)(.*)$/, function(_, nota2, resto2) {
+      return moverNota(nota2, semi) + (resto2 || "");
+    });
+    return principal + "/" + baixo;
+  }
+  return principal;
 }
 
 function transporTexto(semi) {
