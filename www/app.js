@@ -1,6 +1,5 @@
-window.onerror = function(msg, url, linha) {
-  var av = document.getElementById("aviso");
-  if (av) av.textContent = "Erro JS (linha " + linha + "): " + msg;
+window.onerror = function (msg, url, linha) {
+  alert("Erro na linha " + linha + ": " + msg);
 };
 
 var aviso = document.getElementById("aviso"), exp = document.getElementById("explorador");
@@ -36,22 +35,49 @@ document.getElementById("btnNoite").onclick = function () {
 document.getElementById("btnAbrir").onclick = function () { pararRolar(); seletor.click(); };
 
 // Metrônomo Visual + Pulso Suave
+var audioCtxBpm = null;
+function tocarClickBpm() {
+  try {
+    if (!audioCtxBpm) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtxBpm = new AC();
+    }
+    if (audioCtxBpm) {
+      var osc = audioCtxBpm.createOscillator();
+      var gain = audioCtxBpm.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.4, audioCtxBpm.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtxBpm.currentTime + 0.06);
+      osc.connect(gain);
+      gain.connect(audioCtxBpm.destination);
+      osc.start(audioCtxBpm.currentTime);
+      osc.stop(audioCtxBpm.currentTime + 0.06);
+    }
+  } catch (e) { }
+}
+
 document.getElementById("btnBpm").onclick = function () {
   var led = document.getElementById("ledBpm");
   if (timerBpm) {
     clearInterval(timerBpm); timerBpm = null; led.classList.remove("batida");
-    this.textContent = "⏱";
+    this.textContent = "Play";
     return;
   }
   var bpm = parseInt(document.getElementById("inputBpm").value, 10) || 90;
   if (bpm < 40) bpm = 40; if (bpm > 240) bpm = 240;
-  this.textContent = "⏹";
+  this.textContent = "Stop";
   var ms = Math.round(60000 / bpm);
+  tocarClickBpm();
+  led.classList.add("batida");
+  setTimeout(function () { led.classList.remove("batida"); }, 100);
   timerBpm = setInterval(function () {
+    tocarClickBpm();
     led.classList.add("batida");
-    setTimeout(function () { led.classList.remove("batida"); }, 110);
+    setTimeout(function () { led.classList.remove("batida"); }, 100);
   }, ms);
 };
+
 
 // Transposição de Tom
 var NOTAS_S = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
@@ -250,28 +276,49 @@ function abrirItemSetlist(idx) {
 document.getElementById("btnSetAnt").onclick = function () { if (setlistAtiva && idxSetlist > 0) abrirItemSetlist(idxSetlist - 1); };
 document.getElementById("btnSetProx").onclick = function () { if (setlistAtiva && idxSetlist < setlistAtiva.itens.length - 1) abrirItemSetlist(idxSetlist + 1); };
 document.getElementById("btnSairSet").onclick = function () { setlistAtiva = null; barraSetAtivo.style.display = "none"; ajustarAlt(); };
+
 // Explorador de Pastas com Busca, Renomear e Excluir
 document.getElementById("btnLocais").onclick = function () {
-  pararRolar(); painelSet.style.display = "none"; painelBkp.style.display = "none";
-  if (!window.resolveLocalFileSystemURL) { aviso.style.display = "block"; aviso.textContent = "Apenas no app Android."; return; }
-  var u = null; try { u = localStorage.getItem("ultima_pasta_pdf"); } catch (e) { }
+  pararRolar();
+  if (painelSet) painelSet.style.display = "none";
+  var pb = document.getElementById("painelBkp");
+  if (pb) pb.style.display = "none";
+
+  if (!window.resolveLocalFileSystemURL) {
+    aviso.style.display = "block";
+    aviso.textContent = "Apenas no app Android.";
+    return;
+  }
+  var u = null;
+  try { u = localStorage.getItem("ultima_pasta_pdf"); } catch (e) { }
   if (u) { hist = []; navPasta(u); } else { verUnidades(); }
 };
+
 function verUnidades() {
-  hist = []; exp.style.display = "block";
-  exp.innerHTML = "Unidades:X";
-  document.getElementById("bFecU").onclick = function () { exp.style.display = "none"; };
-  addUnid("🎸 Minhas Cifras (CifrasAcustica)", cordova.file.externalRootDirectory + "CifrasAcustica/");
-  addUnid("📱 Memoria Interna", cordova.file.externalRootDirectory);
+  hist = [];
+  exp.style.display = "block";
+  exp.innerHTML = "<div class='cab-exp'><strong>Unidades:</strong><button type='button' class='azul' id='bFecU'>X</button></div><div id='lUnid'></div>";
+  var btnF = document.getElementById("bFecU");
+  if (btnF) btnF.onclick = function () { exp.style.display = "none"; };
+
+  if (window.cordova && cordova.file) {
+    addUnid("🎸 Minhas Cifras (CifrasAcustica)", cordova.file.externalRootDirectory + "CifrasAcustica/");
+    addUnid("📱 Memoria Interna", cordova.file.externalRootDirectory);
+  }
   ["file:///storage/extSdCard/", "file:///storage/sdcard1/", "file:///mnt/extSdCard/"].forEach(function (u) { addUnid("💾 Cartao SD", u); });
   ["file:///storage/", "file:///mnt/"].forEach(function (r) {
     window.resolveLocalFileSystemURL(r, function (d) {
       d.createReader().readEntries(function (es) {
-        es.forEach(function (e) { if (e.isDirectory && ["emulated", "self", "asec", "obb", "secure"].indexOf(e.name.toLowerCase()) === -1) addUnid("💾 SD (" + e.name + ")", e.nativeURL); });
+        es.forEach(function (e) {
+          if (e.isDirectory && ["emulated", "self", "asec", "obb", "secure"].indexOf(e.name.toLowerCase()) === -1) {
+            addUnid("💾 SD (" + e.name + ")", e.nativeURL);
+          }
+        });
       });
     }, function () { });
   });
 }
+
 function addUnid(rot, url) {
   window.resolveLocalFileSystemURL(url, function (dir) {
     dir.createReader().readEntries(function (es) {
@@ -509,3 +556,16 @@ function restaurarDeJson(conteudoJson) {
   } catch (err) { alert("Erro no backup: " + err.message); }
 }
 document.addEventListener("deviceready", function () { if (window.plugins && window.plugins.insomnia) window.plugins.insomnia.keepAwake(); }, false);
+
+document.getElementById("btnHome").onclick = function () {
+  pararRolar();
+  if (timerBpm) { clearInterval(timerBpm); timerBpm = null; document.getElementById("btnBpm").textContent = "Play"; document.getElementById("ledBpm").classList.remove("batida"); }
+  setlistAtiva = null; barraSetAtivo.style.display = "none";
+  exp.style.display = "none"; painelSet.style.display = "none"; painelBkp.style.display = "none";
+  caixa.style.display = "none"; areaTxt.style.display = "none";
+  bPdf.style.display = "none"; bTxt.style.display = "none"; bRol.style.display = "none";
+  modo = ""; pdfDoc = null; nomeArq = "";
+  document.getElementById("titulo").textContent = "Acustica";
+  aviso.style.display = "block";
+  aviso.textContent = "Toque em 'Pastas', 'Setlist' ou '➕ Cifra' para comecar.";
+};
