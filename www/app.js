@@ -337,8 +337,6 @@ function desenharListaSetlists() {
     acS.appendChild(bAddM); acS.appendChild(bTocar); acS.appendChild(bApagarS); topoS.appendChild(acS); bloco.appendChild(topoS);
 
 
-    var acS = document.createElement("div"); acS.style.display = "flex"; acS.style.gap = "4px";
-    acS.appendChild(bTocar); acS.appendChild(bApagarS); topoS.appendChild(acS); bloco.appendChild(topoS);
     lista.forEach(function (item, i) {
       var row = document.createElement("div"); row.className = "item";
       var spNome = document.createElement("span");
@@ -350,13 +348,10 @@ function desenharListaSetlists() {
       };
       row.appendChild(spNome);
 
-      var bRem = document.createElement("button"); bRem.type = "button"; bRem.className = "azul"; bRem.textContent = "X";
+      var bRem = document.createElement("button"); bRem.type = "button"; bRem.className = "azul"; bRem.textContent = "Excluir";
       bRem.onclick = function () { sets[nomeSet].splice(i, 1); gravarSetlists(sets); desenharListaSetlists(); };
       row.appendChild(bRem); bloco.appendChild(row);
 
-      var bRem = document.createElement("button"); bRem.type = "button"; bRem.className = "azul"; bRem.textContent = "X";
-      bRem.onclick = function () { sets[nomeSet].splice(i, 1); gravarSetlists(sets); desenharListaSetlists(); };
-      row.appendChild(bRem); bloco.appendChild(row);
     });
     conteudoSet.appendChild(bloco);
   });
