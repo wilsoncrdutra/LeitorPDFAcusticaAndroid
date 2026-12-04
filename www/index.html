@@ -316,9 +316,9 @@
 
 <body>
     <div class="topo" id="topoApp">
+        <button type="button" id="btnHome" class="laranja" style="font-size:12px;">🏠 Inicio</button>
         <span id="titulo"
-            style="font-weight:bold; font-size:13px; max-width:105px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">🎸
-            Acustica</span>
+            style="font-weight:bold; font-size:12px; max-width:95px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Acustica</span>
         <div>
             <button type="button" id="btnLocais">📂 Pastas</button>
             <button type="button" id="btnSetlist">📋 Setlist</button>
@@ -419,8 +419,9 @@
             <span style="border-left:1px solid #ccc; height:18px; margin:0 2px;"></span>
             <label style="font-size:12px; font-weight:bold;">BPM:</label>
             <input type="number" id="inputBpm" min="40" max="240" value="90" style="width:48px;">
-            <button type="button" class="azul" id="btnBpm">⏱</button>
+            <button type="button" class="azul" id="btnBpm">Play</button>
             <span id="ledBpm"></span>
+
         </div>
     </div>
     <div id="caixaCanvas"><canvas id="folha"></canvas></div>
