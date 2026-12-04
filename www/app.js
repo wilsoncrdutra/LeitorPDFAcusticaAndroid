@@ -40,16 +40,19 @@ function moverNota(nota, semi) {
 
 function transporAcorde(ac, semi) {
   var partes = ac.split("/");
-  var principal = partes[0].replace(/^([A-G][#b]?)(.*)$/, function(_, nota, resto) {
-    return moverNota(nota, semi) + (resto || "");
-  });
-  if (partes.length > 1) {
-    var baixo = partes[1].replace(/^([A-G][#b]?)(.*)$/, function(_, nota2, resto2) {
-      return moverNota(nota2, semi) + (resto2 || "");
-    });
-    return principal + "/" + baixo;
+  var res = [];
+  for (var i = 0; i < partes.length; i++) {
+    var p = partes[i];
+    if (!p) continue;
+    var nota = p.charAt(0);
+    var resto = p.slice(1);
+    if (resto.charAt(0) === "#" || resto.charAt(0) === "b") {
+      nota += resto.charAt(0);
+      resto = resto.slice(1);
+    }
+    res.push(moverNota(nota, semi) + resto);
   }
-  return principal;
+  return res.join("/");
 }
 
 function transporTexto(semi) {
@@ -58,18 +61,17 @@ function transporTexto(semi) {
   var rxToken = /^([A-G][#b]?(?:m|maj|min|dim|aug|sus|add)?[0-9]*(?:\([#b0-9,+]+\))?(?:\/[A-G][#b]?)?)$/;
 
   txtBruto = txtBruto.split("\n").map(function(linha) {
-    // Também atualiza linha "Tom: X" se existir
     if (/^\s*tom\s*:/i.test(linha)) {
-      return linha.replace(/(\b[A-G][#b]?m?\b)/, function(m) { return transporAcorde(m, semi); });
+      return linha.replace(/([A-G][#b]?m?)/, function(m) { return transporAcorde(m, semi); });
     }
     var tk = linha.trim().split(/\s+/), ac = 0;
     tk.forEach(function(t) { if (rxToken.test(t)) ac++; });
     if (tk.length === 0 || ac < Math.ceil(tk.length * 0.5)) return linha;
 
-    // Substitui cada acorde ajustando os espaços seguintes para não deslocar a linha
-    return linha.replace(/([A-G][#b]?(?:m|maj|min|dim|aug|sus|add)?[0-9]*(?:\([#b0-9,+]+\))?(?:\/[A-G][#b]?)?)(\s*)/g, function(_, acorde, espacos) {
-      var novoAc = transporAcorde(acorde, semi);
-      var diff = novoAc.length - acorde.length;
+    return linha.replace(/(\S+)(\s*)/g, function(_, token, espacos) {
+      if (!rxToken.test(token)) return token + espacos;
+      var novoAc = transporAcorde(token, semi);
+      var diff = novoAc.length - token.length;
       if (diff > 0 && espacos.length > 1) {
         espacos = espacos.slice(0, Math.max(1, espacos.length - diff));
       } else if (diff < 0 && espacos.length > 0) {
