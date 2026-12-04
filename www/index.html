@@ -8,41 +8,83 @@
   <script src="pdf.js"></script>
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: sans-serif; background: #e9ecef; color: #222; text-align: center; }
-    body.noite { background: #121212; color: #eee; }
-    .topo { background: #1976d2; color: #fff; padding: 8px; display: flex; justify-content: space-between; align-items: center; gap: 4px; flex-wrap: wrap; }
-    body.noite .topo { background: #1f1f1f; }
-    button { background: #fff; color: #1976d2; border: none; padding: 8px 9px; border-radius: 5px; font-weight: bold; font-size: 12px; }
-    .azul { background: #1976d2; color: #fff; }
-    .verde { background: #2e7d32; color: #fff; }
-    .laranja { background: #ef6c00; color: #fff; }
-    .box { display: none; background: #fff; padding: 6px; margin: 5px; border-radius: 8px; }
-    body.noite .box { background: #1e1e1e; }
-    .linha { margin: 4px 0; display: flex; justify-content: center; gap: 5px; flex-wrap: wrap; align-items: center; }
-    input, select { padding: 6px; border-radius: 4px; border: 1px solid #ccc; font-size: 13px; }
-    input[type="number"] { width: 48px; text-align: center; }
-    body.noite input, body.noite textarea, body.noite select { background: #262626; color: #fff; border-color: #444; }
-    #aviso { margin: 8px; padding: 10px; background: #fff3cd; color: #856404; border-radius: 6px; font-size: 13px; }
-    #explorador { display: none; margin: 8px; background: #fff; border-radius: 8px; padding: 10px; text-align: left; max-height: 400px; overflow-y: scroll; }
-    body.noite #explorador { background: #1e1e1e; }
-    .cab-exp { display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; border-bottom: 2px solid #1976d2; margin-bottom: 8px; gap: 5px; flex-wrap: wrap; }
-    .url-txt { font-size: 11px; color: #666; word-break: break-all; width: 100%; }
-    .item { padding: 11px 6px; border-bottom: 1px solid #eee; font-size: 14px; }
-    body.noite .item { border-bottom-color: #333; }
-    .pasta { font-weight: bold; color: #1976d2; }
-    body.noite .pasta { color: #90caf9; }
+    body { margin: 0; font-family: sans-serif; background: #efe8de; color: #2c1e16; text-align: center; }
+    body.noite { background: #14100e; color: #f3e9dc; }
+
+    /* Cabeçalho Madeira Mogno + Âmbar */
+    .topo {
+      background: linear-gradient(135deg, #3e2723, #5d4037);
+      color: #ffca28;
+      padding: 10px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      border-bottom: 3px solid #ffb300;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+    }
+    body.noite .topo { background: #1e1714; border-bottom-color: #d87d2a; }
+
+    /* Botões maiores e táteis */
+    button {
+      background: #fff8e1;
+      color: #4e342e;
+      border: 1px solid #d7ccc8;
+      padding: 9px 11px;
+      border-radius: 7px;
+      font-weight: bold;
+      font-size: 13px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.12);
+    }
+    button:active { transform: scale(0.97); }
+    .azul { background: #6d4c41; color: #fff8e1; border-color: #5d4037; }
+    .verde { background: #d87d2a; color: #fff; border-color: #b86214; }
+    .laranja { background: #ffb300; color: #2c1e16; border-color: #ffa000; }
+
+    .box {
+      display: none;
+      background: #fdfbf7;
+      padding: 8px;
+      margin: 6px;
+      border-radius: 10px;
+      border: 1px solid #dfd3c3;
+      box-shadow: 0 2px 5px rgba(62,39,35,0.08);
+    }
+    body.noite .box { background: #1f1916; border-color: #3a2e28; }
+
+    .linha { margin: 5px 0; display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; align-items: center; }
+    input, select { padding: 7px; border-radius: 6px; border: 1px solid #bcaaa4; font-size: 13px; background: #fff; color: #2c1e16; }
+    input[type="number"] { width: 52px; text-align: center; }
+    body.noite input, body.noite textarea, body.noite select { background: #2b221e; color: #f3e9dc; border-color: #4e3d35; }
+
+    #aviso { margin: 10px; padding: 11px; background: #fff3cd; color: #6d4c41; border: 1px solid #ffe082; border-radius: 8px; font-size: 13px; font-weight: bold; }
+    body.noite #aviso { background: #2b2118; color: #ffd54f; border-color: #5d4037; }
+
+    #explorador { display: none; margin: 8px; background: #fdfbf7; border-radius: 10px; padding: 10px; text-align: left; max-height: 410px; overflow-y: scroll; border: 1px solid #d7ccc8; }
+    body.noite #explorador { background: #1f1916; border-color: #3a2e28; }
+    .cab-exp { display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; border-bottom: 2px solid #d87d2a; margin-bottom: 8px; gap: 6px; flex-wrap: wrap; }
+    .url-txt { font-size: 11px; color: #795548; word-break: break-all; width: 100%; }
+    body.noite .url-txt { color: #bcaaa4; }
+    .item { padding: 12px 8px; border-bottom: 1px solid #eee4d7; font-size: 14px; }
+    body.noite .item { border-bottom-color: #2e2520; }
+    .pasta { font-weight: bold; color: #6d4c41; }
+    body.noite .pasta { color: #ffca28; }
+
     #caixaCanvas, #areaTxt { display: none; width: 100%; overflow: scroll; -webkit-overflow-scrolling: touch; padding: 5px; }
     #areaTxt { text-align: left; }
-    canvas { display: block; margin: 0 auto; background: #fff; }
-    #leitorTxt { font-family: "Courier New", Courier, monospace; white-space: pre; background: #fff; color: #111; padding: 12px; border-radius: 8px; font-size: 16px; line-height: 1.45; margin: 0; }
-    body.noite #leitorTxt { background: #181818; color: #f5f5f5; }
-    #editorTxt { display: none; width: 100%; height: 300px; font-family: "Courier New", Courier, monospace; font-size: 15px; line-height: 1.4; padding: 10px; border-radius: 8px; border: 1px solid #1976d2; white-space: pre; overflow: scroll; }
+    canvas { display: block; margin: 0 auto; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+
+    #leitorTxt { font-family: "Courier New", Courier, monospace; white-space: pre; background: #fdfbf7; color: #1f1610; padding: 14px; border-radius: 10px; font-size: 16px; line-height: 1.48; margin: 0; border: 1px solid #e6dccf; }
+    body.noite #leitorTxt { background: #181311; color: #f5ebe0; border-color: #332822; }
+    #editorTxt { display: none; width: 100%; height: 300px; font-family: "Courier New", Courier, monospace; font-size: 15px; line-height: 1.45; padding: 12px; border-radius: 10px; border: 2px solid #d87d2a; white-space: pre; overflow: scroll; }
+
     body.tela-cheia .topo, body.tela-cheia .box, body.tela-cheia #explorador { display: none !important; }
   </style>
 </head>
 <body>
   <div class="topo" id="topoApp">
-    <span id="titulo" style="font-weight:bold; font-size:13px; max-width:115px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Acustica Pro</span>
+    <span id="titulo" style="font-weight:bold; font-size:14px; max-width:130px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">🎸 Acustica Pro</span>
     <div>
       <button type="button" id="btnLocais">📂 Pastas</button>
       <button type="button" id="btnNovoTxt">➕ Cifra</button>
@@ -57,9 +99,9 @@
 
   <div id="barraPdf" class="box">
     <div class="linha">
-      <button type="button" class="azul" id="ant">Ant.</button>
+      <button type="button" class="azul" id="ant">◀ Ant.</button>
       <span id="pagInfo" style="font-weight:bold;">1 / 1</span>
-      <button type="button" class="azul" id="prox">Prox.</button>
+      <button type="button" class="azul" id="prox">Prox. ▶</button>
       <input type="number" id="numPag" min="1" placeholder="Pag">
       <button type="button" class="azul" id="ir">Ir</button>
     </div>
@@ -74,38 +116,19 @@
 
   <div id="barraTxt" class="box">
     <div class="linha">
-      <input type="text" id="nomeTxt" placeholder="Nome da musica.txt" style="width:140px;">
+      <input type="text" id="nomeTxt" placeholder="Nome da musica.txt" style="width:155px;">
       <button type="button" class="laranja" id="btnEditarTxt">✏️ Editar</button>
       <button type="button" class="verde" id="btnSalvarTxt" style="display:none;">💾 Salvar</button>
     </div>
     <div class="linha">
       <button type="button" class="azul" id="tomMenos">Tom -</button>
-      <span id="infoTom" style="font-weight:bold; font-size:12px;">0</span>
+      <span id="infoTom" style="font-weight:bold; font-size:13px;">0</span>
       <button type="button" class="azul" id="tomMais">Tom +</button>
       <button type="button" class="azul" id="txtMenor">A-</button>
       <span id="infoFonte" style="font-size:12px;">16px</span>
       <button type="button" class="azul" id="txtMaior">A+</button>
       <select id="corAcorde">
-        <option value="#e65100">Laranja</option>
-        <option value="#1565c0">Azul</option>
-        <option value="#2e7d32">Verde</option>
-        <option value="#c62828">Vermelho</option>
-        <option value="#ffd600">Amarelo</option>
-      </select>
-    </div>
-  </div>
-
-  <div id="barraTxt" class="box">
-    <div class="linha">
-      <input type="text" id="nomeTxt" placeholder="Nome da musica.txt" style="width:145px;">
-      <button type="button" class="laranja" id="btnEditarTxt">✏️ Editar</button>
-      <button type="button" class="verde" id="btnSalvarTxt" style="display:none;">💾 Salvar</button>
-    </div>
-    <div class="linha">
-      <button type="button" class="azul" id="txtMenor">A-</button>
-      <span id="infoFonte">16px</span>
-      <button type="button" class="azul" id="txtMaior">A+</button>
-      <select id="corAcorde">
+        <option value="#d87d2a">Âmbar</option>
         <option value="#e65100">Laranja</option>
         <option value="#1565c0">Azul</option>
         <option value="#2e7d32">Verde</option>
