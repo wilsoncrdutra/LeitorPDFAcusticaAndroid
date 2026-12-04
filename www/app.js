@@ -381,34 +381,62 @@ document.getElementById("btnLocais").onclick = function () {
   var u = null; try { u = localStorage.getItem("ultima_pasta_pdf"); } catch (e) { }
   if (u) { hist = []; navPasta(u); } else { verUnidades(); }
 };
+
 function verUnidades() {
-  hist = []; exp.style.display = "block";
-  exp.innerHTML = "Unidades:X";
+  hist = [];
+  exp.style.display = "block";
+  exp.innerHTML = "<div class='cab-exp'><strong>Escolha a unidade:</strong><button type='button' class='azul' id='bFecU'>X</button></div><div id='lUnid'></div>";
   var btnF = document.getElementById("bFecU");
   if (btnF) btnF.onclick = function () { exp.style.display = "none"; };
-  if (window.cordova && cordova.file) {
-    addUnid("🎸 Minhas Cifras (CifrasAcustica)", cordova.file.externalRootDirectory + "CifrasAcustica/");
-    addUnid("📱 Memoria Interna", cordova.file.externalRootDirectory);
-  }
-  ["file:///storage/extSdCard/", "file:///storage/sdcard1/", "file:///mnt/extSdCard/"].forEach(function (u) { addUnid("💾 Cartao SD", u); });
+
+  var raizInterna = (window.cordova && cordova.file && cordova.file.externalRootDirectory) ? cordova.file.externalRootDirectory : "file:///storage/emulated/0/";
+
+  // Adiciona imediatamente na tela sem esperar leitura prévia
+  adicionarBotaoUnidade("🎸 Minhas Cifras (CifrasAcustica)", raizInterna + "CifrasAcustica/");
+  adicionarBotaoUnidade("📱 Memoria Interna", raizInterna);
+
+  // Testa caminhos de Cartão SD e adiciona os que existirem
+  var caminhosSD = [
+    "file:///storage/extSdCard/",
+    "file:///storage/sdcard1/",
+    "file:///mnt/extSdCard/",
+    "file:///mnt/external_sd/"
+  ];
+  caminhosSD.forEach(function (u) { addUnid("💾 Cartao SD", u); });
+
   ["file:///storage/", "file:///mnt/"].forEach(function (r) {
     window.resolveLocalFileSystemURL(r, function (d) {
       d.createReader().readEntries(function (es) {
-        es.forEach(function (e) { if (e.isDirectory && ["emulated", "self", "asec", "obb", "secure"].indexOf(e.name.toLowerCase()) === -1) addUnid("💾 SD (" + e.name + ")", e.nativeURL); });
+        es.forEach(function (e) {
+          var n = e.name.toLowerCase();
+          if (e.isDirectory && ["emulated", "self", "asec", "obb", "secure", "sdcard0"].indexOf(n) === -1) {
+            addUnid("💾 Unidade (" + e.name + ")", e.nativeURL);
+          }
+        });
       });
     }, function () { });
   });
 }
+
+function adicionarBotaoUnidade(rot, url) {
+  var l = document.getElementById("lUnid");
+  if (!l || l.innerHTML.indexOf(url) !== -1) return;
+  var d = document.createElement("div");
+  d.className = "item pasta";
+  d.innerHTML = "<div class='item-nome'>" + rot + "<span class='url-txt'>" + decodeURIComponent(url.replace("file://", "")) + "</span></div>";
+  d.onclick = function () { hist = []; navPasta(url); };
+  l.appendChild(d);
+}
+
 function addUnid(rot, url) {
   window.resolveLocalFileSystemURL(url, function (dir) {
     dir.createReader().readEntries(function (es) {
-      var l = document.getElementById("lUnid"); if (!l || l.innerHTML.indexOf(dir.nativeURL) !== -1) return;
-      var d = document.createElement("div"); d.className = "item pasta";
-      d.innerHTML = "" + rot + " (" + es.length + ")" + decodeURIComponent(dir.nativeURL.replace("file://", "")) + "";
-      d.onclick = function () { hist = []; navPasta(dir.nativeURL); }; l.appendChild(d);
+      adicionarBotaoUnidade(rot + " (" + es.length + ")", dir.nativeURL);
     }, function () { });
   }, function () { });
 }
+
+
 function navPasta(url) {
   exp.style.display = "block"; exp.innerHTML = "Abrindo...";
   window.resolveLocalFileSystemURL(url, function (dir) {
