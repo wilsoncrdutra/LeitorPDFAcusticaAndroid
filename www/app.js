@@ -251,21 +251,121 @@ document.getElementById("btnCriarSet").onclick = function () {
   desenharListaSetlists();
 };
 function adicionarAoSetlist(nomeArqAdd, urlAdd) {
+  var antigo = document.getElementById("modalSetlist");
+  if (antigo) antigo.remove();
+
   var sets = lerSetlists(), nomes = Object.keys(sets);
-  if (nomes.length === 0) {
-    var novo = prompt("Nenhum repertorio criado ainda. Digite o nome do primeiro repertorio:", "Meu Repertorio");
-    if (!novo) return;
-    sets[novo] = [{ nome: nomeArqAdd, url: urlAdd }];
+
+  var fundo = document.createElement("div");
+  fundo.id = "modalSetlist";
+  fundo.style.position = "fixed";
+  fundo.style.top = "0"; fundo.style.left = "0"; fundo.style.width = "100%"; fundo.style.height = "100%";
+  fundo.style.background = "rgba(0,0,0,0.65)";
+  fundo.style.zIndex = "9999";
+  fundo.style.display = "flex";
+  fundo.style.alignItems = "center";
+  fundo.style.justifyContent = "center";
+  fundo.style.padding = "12px";
+
+  var caixaModal = document.createElement("div");
+  caixaModal.style.background = document.body.classList.contains("noite") ? "#1f1916" : "#fdfbf7";
+  caixaModal.style.color = document.body.classList.contains("noite") ? "#f3e9dc" : "#2c1e16";
+  caixaModal.style.border = "2px solid #ffb300";
+  caixaModal.style.borderRadius = "10px";
+  caixaModal.style.padding = "14px";
+  caixaModal.style.width = "100%";
+  caixaModal.style.maxWidth = "360px";
+  caixaModal.style.maxHeight = "80%";
+  caixaModal.style.overflowY = "auto";
+  caixaModal.style.textAlign = "left";
+
+  var tituloM = document.createElement("div");
+  tituloM.style.fontWeight = "bold";
+  tituloM.style.marginBottom = "10px";
+  tituloM.style.borderBottom = "1px solid #d87d2a";
+  tituloM.style.paddingBottom = "6px";
+  tituloM.textContent = "Adicionar '" + nomeArqAdd + "' em:";
+  caixaModal.appendChild(tituloM);
+
+  function salvarEFechar(nomeDestino) {
+    if (!sets[nomeDestino]) sets[nomeDestino] = [];
+    sets[nomeDestino].push({ nome: nomeArqAdd, url: urlAdd });
     gravarSetlists(sets);
-    alert("Adicionado a '" + novo + "'!");
-    return;
+    fundo.remove();
+    alert("Adicionada ao setlist '" + nomeDestino + "'!");
   }
-  var escolha = prompt("Digite o nome do repertorio para adicionar '" + nomeArqAdd + "':\nDisponiveis: " + nomes.join(", "), nomes[0]);
-  if (!escolha) return;
-  if (!sets[escolha]) sets[escolha] = [];
-  sets[escolha].push({ nome: nomeArqAdd, url: urlAdd });
-  gravarSetlists(sets);
-  alert("Adicionado a '" + escolha + "'!");
+
+  if (nomes.length > 0) {
+    nomes.forEach(function (nSet) {
+      var btnOp = document.createElement("button");
+      btnOp.type = "button";
+      btnOp.className = "azul";
+      btnOp.style.display = "block";
+      btnOp.style.width = "100%";
+      btnOp.style.textAlign = "left";
+      btnOp.style.marginBottom = "6px";
+      btnOp.style.padding = "10px";
+      btnOp.textContent = "📋 " + nSet + " (" + sets[nSet].length + " musicas)";
+      btnOp.onclick = function () { salvarEFechar(nSet); };
+      caixaModal.appendChild(btnOp);
+    });
+  } else {
+    var vazioM = document.createElement("div");
+    vazioM.style.fontSize = "12px";
+    vazioM.style.marginBottom = "8px";
+    vazioM.textContent = "Nenhum setlist criado ainda. Crie um abaixo:";
+    caixaModal.appendChild(vazioM);
+  }
+
+  var divNovo = document.createElement("div");
+  divNovo.style.marginTop = "10px";
+  divNovo.style.paddingTop = "8px";
+  divNovo.style.borderTop = "1px solid #bcaaa4";
+
+  var inpNovo = document.createElement("input");
+  inpNovo.type = "text";
+  inpNovo.placeholder = "Ou digite um novo setlist...";
+  inpNovo.style.width = "100%";
+  inpNovo.style.marginBottom = "6px";
+
+  var linhaBts = document.createElement("div");
+  linhaBts.style.display = "flex";
+  linhaBts.style.justifyContent = "space-between";
+  linhaBts.style.gap = "6px";
+
+  var btnCriarAdd = document.createElement("button");
+  btnCriarAdd.type = "button";
+  btnCriarAdd.className = "verde";
+  btnCriarAdd.style.flex = "1";
+  btnCriarAdd.textContent = "➕ Criar e Adicionar";
+  btnCriarAdd.onclick = function () {
+    var nomeNovo = inpNovo.value.trim();
+    if (!nomeNovo) { alert("Digite o nome do novo setlist."); return; }
+    salvarEFechar(nomeNovo);
+  };
+
+  var btnCanc = document.createElement("button");
+  btnCanc.type = "button";
+  btnCanc.className = "vermelho";
+  btnCanc.textContent = "Cancelar";
+  btnCanc.onclick = function () { fundo.remove(); };
+
+  linhaBts.appendChild(btnCriarAdd);
+  linhaBts.appendChild(btnCanc);
+  divNovo.appendChild(inpNovo);
+  divNovo.appendChild(linhaBts);
+  caixaModal.appendChild(divNovo);
+
+  fundo.appendChild(caixaModal);
+  document.body.appendChild(fundo);
+}
+
+var escolha = prompt("Digite o nome do repertorio para adicionar '" + nomeArqAdd + "':\nDisponiveis: " + nomes.join(", "), nomes[0]);
+if (!escolha) return;
+if (!sets[escolha]) sets[escolha] = [];
+sets[escolha].push({ nome: nomeArqAdd, url: urlAdd });
+gravarSetlists(sets);
+alert("Adicionado a '" + escolha + "'!");
 }
 document.getElementById("btnAddSetAtual").onclick = function () {
   if (!nomeArq || !urlArqAtual) { alert("Salve a cifra primeiro antes de adicionar ao Setlist."); return; }
