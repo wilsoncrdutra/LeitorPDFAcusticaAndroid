@@ -252,7 +252,7 @@ document.getElementById("btnCriarSet").onclick = function () {
 };
 function adicionarAoSetlist(nomeArqAdd, urlAdd) {
   var antigo = document.getElementById("modalSetlist");
-  if (antigo) antigo.remove();
+  if (antigo && antigo.parentNode) antigo.parentNode.removeChild(antigo);
 
   var sets = lerSetlists(), nomes = Object.keys(sets);
 
@@ -291,7 +291,7 @@ function adicionarAoSetlist(nomeArqAdd, urlAdd) {
     if (!sets[nomeDestino]) sets[nomeDestino] = [];
     sets[nomeDestino].push({ nome: nomeArqAdd, url: urlAdd });
     gravarSetlists(sets);
-    fundo.remove();
+    if (fundo.parentNode) fundo.parentNode.removeChild(fundo);
     alert("Adicionada ao setlist '" + nomeDestino + "'!");
   }
 
@@ -348,7 +348,9 @@ function adicionarAoSetlist(nomeArqAdd, urlAdd) {
   btnCanc.type = "button";
   btnCanc.className = "vermelho";
   btnCanc.textContent = "Cancelar";
-  btnCanc.onclick = function () { fundo.remove(); };
+  btnCanc.onclick = function () {
+    if (fundo.parentNode) fundo.parentNode.removeChild(fundo);
+  };
 
   linhaBts.appendChild(btnCriarAdd);
   linhaBts.appendChild(btnCanc);
@@ -359,6 +361,7 @@ function adicionarAoSetlist(nomeArqAdd, urlAdd) {
   fundo.appendChild(caixaModal);
   document.body.appendChild(fundo);
 }
+
 
 var escolha = prompt("Digite o nome do repertorio para adicionar '" + nomeArqAdd + "':\nDisponiveis: " + nomes.join(", "), nomes[0]);
 if (!escolha) return;
@@ -753,7 +756,8 @@ document.getElementById("btnHome").onclick = function () {
   pararRolar();
   if (timerBpm) { clearInterval(timerBpm); timerBpm = null; document.getElementById("btnBpm").textContent = "Play"; document.getElementById("ledBpm").classList.remove("batida"); }
   setlistAtiva = null; barraSetAtivo.style.display = "none";
-  exp.style.display = "none"; painelSet.style.display = "none"; painelBkp.style.display = "none";
+  exp.style.display = "none"; painelSet.style.display = "none";
+  var pb = document.getElementById("painelBkp"); if (pb) pb.style.display = "none";
   caixa.style.display = "none"; areaTxt.style.display = "none";
   bPdf.style.display = "none"; bTxt.style.display = "none"; bRol.style.display = "none";
   modo = ""; pdfDoc = null; nomeArq = "";
@@ -761,3 +765,4 @@ document.getElementById("btnHome").onclick = function () {
   aviso.style.display = "block";
   aviso.textContent = "Toque em 'Pastas', 'Setlist' ou '➕ Cifra' para comecar.";
 };
+
