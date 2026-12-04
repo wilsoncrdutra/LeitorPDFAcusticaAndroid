@@ -1,23 +1,27 @@
+
 var aviso = document.getElementById("aviso"), exp = document.getElementById("explorador");
+var painelSet = document.getElementById("painelSetlist"), conteudoSet = document.getElementById("conteudoSetlist");
+var barraSetAtivo = document.getElementById("barraSetlistAtivo");
 var caixa = document.getElementById("caixaCanvas"), areaTxt = document.getElementById("areaTxt");
 var leitorTxt = document.getElementById("leitorTxt"), editorTxt = document.getElementById("editorTxt");
 var bPdf = document.getElementById("barraPdf"), bTxt = document.getElementById("barraTxt"), bRol = document.getElementById("barraRolar");
 var canvas = document.getElementById("folha"), ctx = canvas.getContext("2d"), seletor = document.getElementById("seletor");
-var pdfDoc = null, pag = 1, escala = 1.5, angulo = 0, nomeArq = "", modo = "", txtBruto = "", tamTxt = 16, deslocTom = 0;
+var pdfDoc = null, pag = 1, escala = 1.5, angulo = 0, nomeArq = "", urlArqAtual = "", modo = "", txtBruto = "", tamTxt = 16, deslocTom = 0;
 var timerRolar = null, trocando = false, acum = 0, hist = [];
+var setlistAtiva = null, idxSetlist = 0, timerBpm = null;
 
 function ajustarAlt() {
   var h = window.innerHeight || document.documentElement.clientHeight || 600;
   if (document.body.classList.contains("tela-cheia")) { caixa.style.height = h + "px"; areaTxt.style.height = h + "px"; }
   else {
-    var o = document.getElementById("topoApp").offsetHeight + bPdf.offsetHeight + bTxt.offsetHeight + bRol.offsetHeight + 16;
+    var o = document.getElementById("topoApp").offsetHeight + barraSetAtivo.offsetHeight + bPdf.offsetHeight + bTxt.offsetHeight + bRol.offsetHeight + 16;
     var l = Math.max(200, h - o) + "px"; caixa.style.height = l; areaTxt.style.height = l;
   }
 }
 window.onresize = ajustarAlt;
 
 if (typeof pdfjsLib !== "undefined") { pdfjsLib.GlobalWorkerOptions.workerSrc = "pdf.worker.js"; pdfjsLib.disableWorker = true; }
-aviso.textContent = "Toque em 'Pastas' para abrir PDF/TXT ou '➕ Cifra' para criar.";
+aviso.textContent = "Toque em 'Pastas', 'Setlist' ou '➕ Cifra' para comecar.";
 
 document.getElementById("btnNoite").onclick = function() {
   document.body.classList.toggle("noite");
@@ -26,30 +30,40 @@ document.getElementById("btnNoite").onclick = function() {
 };
 document.getElementById("btnAbrir").onclick = function() { pararRolar(); seletor.click(); };
 
-// Motor de Transposição de Tom (meio em meio tom preservando espaços)
+// Metrônomo Visual + Pulso Suave
+document.getElementById("btnBpm").onclick = function() {
+  var led = document.getElementById("ledBpm");
+  if (timerBpm) {
+    clearInterval(timerBpm); timerBpm = null; led.classList.remove("batida");
+    this.textContent = "⏱";
+    return;
+  }
+  var bpm = parseInt(document.getElementById("inputBpm").value, 10) || 90;
+  if (bpm < 40) bpm = 40; if (bpm > 240) bpm = 240;
+  this.textContent = "⏹";
+  var ms = Math.round(60000 / bpm);
+  timerBpm = setInterval(function() {
+    led.classList.add("batida");
+    setTimeout(function() { led.classList.remove("batida"); }, 110);
+  }, ms);
+};
+
+// Transposição de Tom
 var NOTAS_S = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
 var MAPA_N = { "C":0,"B#":0,"C#":1,"Db":1,"D":2,"D#":3,"Eb":3,"E":4,"Fb":4,"F":5,"E#":5,"F#":6,"Gb":6,"G":7,"G#":8,"Ab":8,"A":9,"A#":10,"Bb":10,"B":11,"Cb":11 };
 
 function moverNota(nota, semi) {
-  var idx = MAPA_N[nota];
-  if (idx === undefined) return nota;
-  var novo = (idx + semi) % 12;
-  if (novo < 0) novo += 12;
+  var idx = MAPA_N[nota]; if (idx === undefined) return nota;
+  var novo = (idx + semi) % 12; if (novo < 0) novo += 12;
   return NOTAS_S[novo];
 }
 
 function transporAcorde(ac, semi) {
-  var partes = ac.split("/");
-  var res = [];
+  var partes = ac.split("/"), res = [];
   for (var i = 0; i < partes.length; i++) {
-    var p = partes[i];
-    if (!p) continue;
-    var nota = p.charAt(0);
-    var resto = p.slice(1);
-    if (resto.charAt(0) === "#" || resto.charAt(0) === "b") {
-      nota += resto.charAt(0);
-      resto = resto.slice(1);
-    }
+    var p = partes[i]; if (!p) continue;
+    var nota = p.charAt(0), resto = p.slice(1);
+    if (resto.charAt(0) === "#" || resto.charAt(0) === "b") { nota += resto.charAt(0); resto = resto.slice(1); }
     res.push(moverNota(nota, semi) + resto);
   }
   return res.join("/");
@@ -61,29 +75,21 @@ function transporTexto(semi) {
   var rxToken = /^([A-G][#b]?(?:m|maj|min|dim|aug|sus|add)?[0-9]*(?:\([#b0-9,+]+\))?(?:\/[A-G][#b]?)?)$/;
 
   txtBruto = txtBruto.split("\n").map(function(linha) {
-    if (/^\s*tom\s*:/i.test(linha)) {
-      return linha.replace(/([A-G][#b]?m?)/, function(m) { return transporAcorde(m, semi); });
-    }
+    if (/^\s*tom\s*:/i.test(linha)) return linha.replace(/([A-G][#b]?m?)/, function(m) { return transporAcorde(m, semi); });
     var tk = linha.trim().split(/\s+/), ac = 0;
     tk.forEach(function(t) { if (rxToken.test(t)) ac++; });
     if (tk.length === 0 || ac < Math.ceil(tk.length * 0.5)) return linha;
 
     return linha.replace(/(\S+)(\s*)/g, function(_, token, espacos) {
       if (!rxToken.test(token)) return token + espacos;
-      var novoAc = transporAcorde(token, semi);
-      var diff = novoAc.length - token.length;
-      if (diff > 0 && espacos.length > 1) {
-        espacos = espacos.slice(0, Math.max(1, espacos.length - diff));
-      } else if (diff < 0 && espacos.length > 0) {
-        espacos += Array(Math.abs(diff) + 1).join(" ");
-      }
+      var novoAc = transporAcorde(token, semi), diff = novoAc.length - token.length;
+      if (diff > 0 && espacos.length > 1) espacos = espacos.slice(0, Math.max(1, espacos.length - diff));
+      else if (diff < 0 && espacos.length > 0) espacos += Array(Math.abs(diff) + 1).join(" ");
       return novoAc + espacos;
     });
   }).join("\n");
-
   pintarAcordes();
 }
-
 document.getElementById("tomMais").onclick = function() { if (modo === "txt") transporTexto(1); };
 document.getElementById("tomMenos").onclick = function() { if (modo === "txt") transporTexto(-1); };
 
@@ -100,9 +106,10 @@ function pintarAcordes() {
 document.getElementById("corAcorde").onchange = function() { try { localStorage.setItem("cor_c", this.value); } catch (e) {} pintarAcordes(); };
 try { if (localStorage.getItem("cor_c")) document.getElementById("corAcorde").value = localStorage.getItem("cor_c"); } catch (e) {}
 
+// Criar / Editar / Salvar Cifra TXT
 document.getElementById("btnNovoTxt").onclick = function() {
-  pararRolar(); modo = "txt"; deslocTom = 0; document.getElementById("infoTom").textContent = "0";
-  exp.style.display = "none"; aviso.style.display = "none";
+  pararRolar(); modo = "txt"; deslocTom = 0; urlArqAtual = ""; document.getElementById("infoTom").textContent = "0";
+  exp.style.display = "none"; painelSet.style.display = "none"; aviso.style.display = "none";
   caixa.style.display = "none"; bPdf.style.display = "none"; bRol.style.display = "none";
   bTxt.style.display = "block"; areaTxt.style.display = "block";
   document.getElementById("nomeTxt").value = ""; document.getElementById("titulo").textContent = "Nova Cifra";
@@ -121,7 +128,7 @@ document.getElementById("btnSalvarTxt").onclick = function() {
   var nome = document.getElementById("nomeTxt").value.trim();
   if (!nome) { alert("Digite o nome da musica."); return; }
   if (!nome.toLowerCase().endsWith(".txt")) nome += ".txt";
-  document.getElementById("nomeTxt").value = nome; document.getElementById("titulo").textContent = nome;
+  document.getElementById("nomeTxt").value = nome; document.getElementById("titulo").textContent = nome; nomeArq = nome;
   txtBruto = editorTxt.value; pintarAcordes();
   editorTxt.style.display = "none"; leitorTxt.style.display = "block"; bRol.style.display = "block";
   document.getElementById("btnEditarTxt").style.display = "inline-block"; document.getElementById("btnSalvarTxt").style.display = "none"; ajustarAlt();
@@ -130,6 +137,7 @@ document.getElementById("btnSalvarTxt").onclick = function() {
     window.resolveLocalFileSystemURL(cordova.file.externalRootDirectory, function(root) {
       root.getDirectory("CifrasAcustica", { create: true }, function(dir) {
         dir.getFile(nome, { create: true }, function(fe) {
+          urlArqAtual = fe.nativeURL;
           fe.createWriter(function(w) {
             w.onwriteend = function() { alert("Salvo em CifrasAcustica/" + nome); };
             w.write(new Blob([txtBruto], { type: "text/plain;charset=utf-8" }));
@@ -143,43 +151,135 @@ document.getElementById("btnSalvarTxt").onclick = function() {
 document.getElementById("txtMaior").onclick = function() { if (tamTxt < 30) { tamTxt += 2; leitorTxt.style.fontSize = tamTxt + "px"; editorTxt.style.fontSize = tamTxt + "px"; document.getElementById("infoFonte").textContent = tamTxt + "px"; } };
 document.getElementById("txtMenor").onclick = function() { if (tamTxt > 10) { tamTxt -= 2; leitorTxt.style.fontSize = tamTxt + "px"; editorTxt.style.fontSize = tamTxt + "px"; document.getElementById("infoFonte").textContent = tamTxt + "px"; } };
 
-document.getElementById("btnLocais").onclick = function() {
-  pararRolar();
-  if (!window.resolveLocalFileSystemURL) { aviso.style.display = "block"; aviso.textContent = "Apenas no app Android."; return; }
-  var u = null; try { u = localStorage.getItem("ultima_pasta_pdf"); } catch (e) {}
-  if (u) { hist = []; navPasta(u); } else { verUnidades(); }
+// Gerenciador de Setlists (Repertórios)
+function lerSetlists() {
+  try { return JSON.parse(localStorage.getItem("acustica_setlists") || "{}"); } catch (e) { return {}; }
+}
+function gravarSetlists(obj) {
+  try { localStorage.setItem("acustica_setlists", JSON.stringify(obj)); } catch (e) {}
+}
+
+document.getElementById("btnSetlist").onclick = function() {
+  pararRolar(); exp.style.display = "none"; painelBkp.style.display = "none";
+  painelSet.style.display = (painelSet.style.display === "block") ? "none" : "block";
+  desenharListaSetlists();
 };
+document.getElementById("btnFecharSet").onclick = function() { painelSet.style.display = "none"; };
 
+document.getElementById("btnCriarSet").onclick = function() {
+  var nome = document.getElementById("novoNomeSet").value.trim();
+  if (!nome) return;
+  var sets = lerSetlists();
+  if (!sets[nome]) sets[nome] = [];
+  gravarSetlists(sets);
+  document.getElementById("novoNomeSet").value = "";
+  desenharListaSetlists();
+};
+function adicionarAoSetlist(nomeArqAdd, urlAdd) {
+var sets = lerSetlists(), nomes = Object.keys(sets);
+if (nomes.length === 0) {
+var novo = prompt("Nenhum repertorio criado ainda. Digite o nome do primeiro repertorio:", "Meu Repertorio");
+if (!novo) return;
+sets[novo] = [{ nome: nomeArqAdd, url: urlAdd }];
+gravarSetlists(sets);
+alert("Adicionado a '" + novo + "'!");
+return;
+}
+var escolha = prompt("Digite o nome do repertorio para adicionar '" + nomeArqAdd + "':\nDisponiveis: " + nomes.join(", "), nomes[0]);
+if (!escolha) return;
+if (!sets[escolha]) sets[escolha] = [];
+sets[escolha].push({ nome: nomeArqAdd, url: urlAdd });
+gravarSetlists(sets);
+alert("Adicionado a '" + escolha + "'!");
+}
+document.getElementById("btnAddSetAtual").onclick = function() {
+if (!nomeArq || !urlArqAtual) { alert("Salve a cifra primeiro antes de adicionar ao Setlist."); return; }
+adicionarAoSetlist(nomeArq, urlArqAtual);
+};
+function desenharListaSetlists() {
+var sets = lerSetlists(), nomes = Object.keys(sets);
+conteudoSet.innerHTML = "";
+if (nomes.length === 0) { conteudoSet.innerHTML = "Nenhum repertorio criado. Digite um nome acima e clique em Criar."; return; }
+nomes.forEach(function(nomeSet) {
+var lista = sets[nomeSet];
+var bloco = document.createElement("div");
+bloco.style.border = "1px solid #d7ccc8"; bloco.style.borderRadius = "8px"; bloco.style.padding = "8px"; bloco.style.marginBottom = "8px";
+var topoS = document.createElement("div");
+topoS.style.display = "flex"; topoS.style.justifyContent = "space-between"; topoS.style.alignItems = "center";
+topoS.innerHTML = "🎶 " + nomeSet + " (" + lista.length + ")";
+var bTocar = document.createElement("button"); bTocar.type = "button"; bTocar.className = "verde"; bTocar.textContent = "▶ Tocar";
+bTocar.onclick = function() {
+if (lista.length === 0) { alert("Repertorio vazio. Adicione musicas pelo botao 'Pastas' (icone 📋)."); return; }
+setlistAtiva = { nome: nomeSet, itens: lista }; idxSetlist = 0;
+painelSet.style.display = "none"; abrirItemSetlist(0);
+};
+var bApagarS = document.createElement("button"); bApagarS.type = "button"; bApagarS.className = "vermelho"; bApagarS.textContent = "🗑";
+bApagarS.onclick = function() {
+if (confirm("Excluir repertorio '" + nomeSet + "'?")) { delete sets[nomeSet]; gravarSetlists(sets); desenharListaSetlists(); }
+};
+var acS = document.createElement("div"); acS.style.display = "flex"; acS.style.gap = "4px";
+acS.appendChild(bTocar); acS.appendChild(bApagarS); topoS.appendChild(acS); bloco.appendChild(topoS);
+lista.forEach(function(item, i) {
+var row = document.createElement("div"); row.className = "item";
+row.innerHTML = "" + (i + 1) + ". " + item.nome + "";
+row.querySelector(".item-nome").onclick = function() {
+setlistAtiva = { nome: nomeSet, itens: lista }; idxSetlist = i;
+painelSet.style.display = "none"; abrirItemSetlist(i);
+};
+var bRem = document.createElement("button"); bRem.type = "button"; bRem.className = "azul"; bRem.textContent = "X";
+bRem.onclick = function() { sets[nomeSet].splice(i, 1); gravarSetlists(sets); desenharListaSetlists(); };
+row.appendChild(bRem); bloco.appendChild(row);
+});
+conteudoSet.appendChild(bloco);
+});
+}
+function abrirItemSetlist(idx) {
+if (!setlistAtiva || !setlistAtiva.itens[idx]) return;
+idxSetlist = idx;
+var item = setlistAtiva.itens[idx];
+barraSetAtivo.style.display = "flex";
+document.getElementById("infoSetAtivo").textContent = setlistAtiva.nome + " (" + (idx + 1) + "/" + setlistAtiva.itens.length + ")";
+ajustarAlt();
+window.resolveLocalFileSystemURL(item.url, function(fe) { abrirFE(fe); }, function() { alert("Arquivo nao encontrado: " + item.nome); });
+}
+document.getElementById("btnSetAnt").onclick = function() { if (setlistAtiva && idxSetlist > 0) abrirItemSetlist(idxSetlist - 1); };
+document.getElementById("btnSetProx").onclick = function() { if (setlistAtiva && idxSetlist < setlistAtiva.itens.length - 1) abrirItemSetlist(idxSetlist + 1); };
+document.getElementById("btnSairSet").onclick = function() { setlistAtiva = null; barraSetAtivo.style.display = "none"; ajustarAlt(); };
+// Explorador de Pastas com Busca, Renomear e Excluir
+document.getElementById("btnLocais").onclick = function() {
+pararRolar(); painelSet.style.display = "none"; painelBkp.style.display = "none";
+if (!window.resolveLocalFileSystemURL) { aviso.style.display = "block"; aviso.textContent = "Apenas no app Android."; return; }
+var u = null; try { u = localStorage.getItem("ultima_pasta_pdf"); } catch (e) {}
+if (u) { hist = []; navPasta(u); } else { verUnidades(); }
+};
 function verUnidades() {
-  hist = []; exp.style.display = "block";
-  exp.innerHTML = "<div class='cab-exp'><strong>Unidades:</strong><button type='button' class='azul' id='bFecU'>X</button></div><div id='lUnid'></div>";
-  document.getElementById("bFecU").onclick = function() { exp.style.display = "none"; };
-  addUnid("🎸 Minhas Cifras (CifrasAcustica)", cordova.file.externalRootDirectory + "CifrasAcustica/");
-  addUnid("📱 Memoria Interna", cordova.file.externalRootDirectory);
-  ["file:///storage/extSdCard/", "file:///storage/sdcard1/", "file:///mnt/extSdCard/"].forEach(function(u) { addUnid("💾 Cartao SD", u); });
-  ["file:///storage/", "file:///mnt/"].forEach(function(r) {
-    window.resolveLocalFileSystemURL(r, function(d) {
-      d.createReader().readEntries(function(es) {
-        es.forEach(function(e) { if (e.isDirectory && ["emulated","self","asec","obb","secure"].indexOf(e.name.toLowerCase()) === -1) addUnid("💾 SD (" + e.name + ")", e.nativeURL); });
-      });
-    }, function() {});
-  });
+hist = []; exp.style.display = "block";
+exp.innerHTML = "Unidades:X";
+document.getElementById("bFecU").onclick = function() { exp.style.display = "none"; };
+addUnid("🎸 Minhas Cifras (CifrasAcustica)", cordova.file.externalRootDirectory + "CifrasAcustica/");
+addUnid("📱 Memoria Interna", cordova.file.externalRootDirectory);
+["file:///storage/extSdCard/", "file:///storage/sdcard1/", "file:///mnt/extSdCard/"].forEach(function(u) { addUnid("💾 Cartao SD", u); });
+["file:///storage/", "file:///mnt/"].forEach(function(r) {
+window.resolveLocalFileSystemURL(r, function(d) {
+d.createReader().readEntries(function(es) {
+es.forEach(function(e) { if (e.isDirectory && ["emulated","self","asec","obb","secure"].indexOf(e.name.toLowerCase()) === -1) addUnid("💾 SD (" + e.name + ")", e.nativeURL); });
+});
+}, function() {});
+});
 }
-
 function addUnid(rot, url) {
-  window.resolveLocalFileSystemURL(url, function(dir) {
-    dir.createReader().readEntries(function(es) {
-      var l = document.getElementById("lUnid"); if (!l || l.innerHTML.indexOf(dir.nativeURL) !== -1) return;
-      var d = document.createElement("div"); d.className = "item pasta";
-      d.innerHTML = rot + " (" + es.length + ")<span class='url-txt'>" + decodeURIComponent(dir.nativeURL.replace("file://", "")) + "</span>";
-      d.onclick = function() { hist = []; navPasta(dir.nativeURL); }; l.appendChild(d);
-    }, function() {});
-  }, function() {});
+window.resolveLocalFileSystemURL(url, function(dir) {
+dir.createReader().readEntries(function(es) {
+var l = document.getElementById("lUnid"); if (!l || l.innerHTML.indexOf(dir.nativeURL) !== -1) return;
+var d = document.createElement("div"); d.className = "item pasta";
+d.innerHTML = "" + rot + " (" + es.length + ")" + decodeURIComponent(dir.nativeURL.replace("file://", "")) + "";
+d.onclick = function() { hist = []; navPasta(dir.nativeURL); }; l.appendChild(d);
+}, function() {});
+}, function() {});
 }
-
 function navPasta(url) {
-  exp.style.display = "block"; exp.innerHTML = "<p>Abrindo...</p>";
-  window.resolveLocalFileSystemURL(url, function(dir) {
+exp.style.display = "block"; exp.innerHTML = "Abrindo...";
+window.resolveLocalFileSystemURL(url, function(dir) {
 dir.createReader().readEntries(function(es) {
 try { localStorage.setItem("ultima_pasta_pdf", url); } catch (e) {}
 var ps = [], fs = [];
@@ -198,16 +298,64 @@ var b2 = document.createElement("button"); b2.type = "button"; b2.className = "a
 b2.onclick = function() { if (hist.length > 0) navPasta(hist.pop()); else verUnidades(); };
 var b3 = document.createElement("button"); b3.type = "button"; b3.className = "azul"; b3.textContent = "X"; b3.onclick = function() { exp.style.display = "none"; };
 var inf = document.createElement("div"); inf.className = "url-txt"; inf.textContent = decodeURIComponent(url.replace("file://", ""));
-cab.appendChild(b1); cab.appendChild(b2); cab.appendChild(b3); cab.appendChild(inf); exp.appendChild(cab);
-if (ps.length === 0 && fs.length === 0) { var v = document.createElement("p"); v.textContent = "Pasta vazia."; exp.appendChild(v); return; }
-ps.forEach(function(s) { var d = document.createElement("div"); d.className = "item pasta"; d.textContent = "📁 " + s.name; d.onclick = function() { hist.push(url); navPasta(s.nativeURL); }; exp.appendChild(d); });
-fs.forEach(function(f) { var d = document.createElement("div"); d.className = "item"; d.textContent = (f.name.toLowerCase().endsWith(".txt") ? "📝 " : "📄 ") + f.name; d.onclick = function() { exp.style.display = "none"; abrirFE(f); }; exp.appendChild(d); });
+cab.appendChild(b1); cab.appendChild(b2); cab.appendChild(b3); cab.appendChild(inf);
+// Campo de Busca Rápida na Pasta
+var inpBusca = document.createElement("input");
+inpBusca.type = "text"; inpBusca.placeholder = "🔍 Buscar musica nesta pasta...";
+inpBusca.style.width = "100%"; inpBusca.style.marginTop = "6px";
+cab.appendChild(inpBusca);
+exp.appendChild(cab);
+var listaArqs = document.createElement("div");
+exp.appendChild(listaArqs);
+function renderLista(filtro) {
+listaArqs.innerHTML = "";
+var fLow = (filtro || "").toLowerCase();
+var psF = ps.filter(function(s) { return s.name.toLowerCase().indexOf(fLow) !== -1; });
+var fsF = fs.filter(function(f) { return f.name.toLowerCase().indexOf(fLow) !== -1; });
+if (psF.length === 0 && fsF.length === 0) { listaArqs.innerHTML = "Nenhum item encontrado."; return; }
+psF.forEach(function(s) {
+var d = document.createElement("div"); d.className = "item pasta";
+d.innerHTML = "📁 " + s.name + "";
+d.onclick = function() { hist.push(url); navPasta(s.nativeURL); };
+listaArqs.appendChild(d);
+});
+fsF.forEach(function(f) {
+var d = document.createElement("div"); d.className = "item";
+var sp = document.createElement("span"); sp.className = "item-nome";
+sp.textContent = (f.name.toLowerCase().endsWith(".txt") ? "📝 " : "📄 ") + f.name;
+sp.onclick = function() { exp.style.display = "none"; abrirFE(f); };
+var acoes = document.createElement("div"); acoes.className = "acoes-item";
+// Adicionar ao Setlist
+var bSet = document.createElement("button"); bSet.type = "button"; bSet.className = "azul"; bSet.textContent = "📋";
+bSet.onclick = function(ev) { ev.stopPropagation(); adicionarAoSetlist(f.name, f.nativeURL); };
+// Renomear Arquivo
+var bRen = document.createElement("button"); bRen.type = "button"; bRen.className = "laranja"; bRen.textContent = "✏️";
+bRen.onclick = function(ev) {
+ev.stopPropagation();
+var novoNome = prompt("Novo nome para o arquivo:", f.name);
+if (!novoNome || novoNome === f.name) return;
+f.moveTo(dir, novoNome, function() { navPasta(url); }, function() { alert("Nao foi possivel renomear (o Cartao SD bloqueia alteracoes)."); });
+};
+// Excluir Arquivo
+var bDel = document.createElement("button"); bDel.type = "button"; bDel.className = "vermelho"; bDel.textContent = "🗑";
+bDel.onclick = function(ev) {
+ev.stopPropagation();
+if (!confirm("Tem certeza que deseja excluir '" + f.name + "'?")) return;
+f.remove(function() { navPasta(url); }, function() { alert("Nao foi possivel excluir (o Cartao SD bloqueia exclusoes)."); });
+};
+acoes.appendChild(bSet); acoes.appendChild(bRen); acoes.appendChild(bDel);
+d.appendChild(sp); d.appendChild(acoes);
+listaArqs.appendChild(d);
+});
+}
+inpBusca.oninput = function() { renderLista(this.value); };
+renderLista("");
 }, verUnidades);
 }, verUnidades);
 }
 function abrirFE(fe) {
 aviso.style.display = "block"; aviso.textContent = "Abrindo " + fe.name + "...";
-nomeArq = fe.name; document.getElementById("titulo").textContent = nomeArq;
+nomeArq = fe.name; urlArqAtual = fe.nativeURL; document.getElementById("titulo").textContent = nomeArq;
 fe.file(function(file) {
 var r = new FileReader();
 if (nomeArq.toLowerCase().endsWith(".txt")) { r.onload = function(e) { abrirTxt(nomeArq, e.target.result); }; r.readAsText(file, "UTF-8"); }
@@ -216,7 +364,7 @@ else { r.onload = function(e) { abrirPdf(new Uint8Array(e.target.result)); }; r.
 }
 seletor.onchange = function() {
 var arq = seletor.files.item(0); if (!arq) return;
-exp.style.display = "none"; aviso.style.display = "block"; nomeArq = arq.name; document.getElementById("titulo").textContent = nomeArq;
+exp.style.display = "none"; aviso.style.display = "block"; nomeArq = arq.name; urlArqAtual = ""; document.getElementById("titulo").textContent = nomeArq;
 var r = new FileReader();
 if (nomeArq.toLowerCase().endsWith(".txt")) { r.onload = function(e) { abrirTxt(nomeArq, e.target.result); }; r.readAsText(arq, "UTF-8"); }
 else { r.onload = function(e) { abrirPdf(new Uint8Array(e.target.result)); }; r.readAsArrayBuffer(arq); }
@@ -293,121 +441,66 @@ document.getElementById("prox").onclick = function() { if (pdfDoc && pag < pdfDo
 document.getElementById("ir").onclick = function() { var v = parseInt(document.getElementById("numPag").value, 10); if (pdfDoc && v >= 1 && v <= pdfDoc.numPages) { pag = v; desenhar(pag); caixa.scrollTop = 0; } };
 document.getElementById("zMais").onclick = function() { if (pdfDoc && escala < 3.5) { escala += 0.25; desenhar(pag); } };
 document.getElementById("zMenos").onclick = function() { if (pdfDoc && escala > 0.4) { escala -= 0.25; desenhar(pag); } };
-
 // Backup & Restauração (.json)
-var painelBkp = document.getElementById("painelBkp");
-var seletorBkp = document.getElementById("seletorBkp");
-
-document.getElementById("btnBkpMenu").onclick = function() {
-  pararRolar();
-  exp.style.display = "none";
-  painelBkp.style.display = (painelBkp.style.display === "block") ? "none" : "block";
-  ajustarAlt();
-};
-document.getElementById("btnFecharBkp").onclick = function() {
-  painelBkp.style.display = "none";
-  ajustarAlt();
-};
-
+var painelBkp = document.getElementById("painelBkp"), seletorBkp = document.getElementById("seletorBkp");
+document.getElementById("btnBkpMenu").onclick = function() { pararRolar(); exp.style.display = "none"; painelSet.style.display = "none"; painelBkp.style.display = (painelBkp.style.display === "block") ? "none" : "block"; ajustarAlt(); };
+document.getElementById("btnFecharBkp").onclick = function() { painelBkp.style.display = "none"; ajustarAlt(); };
 document.getElementById("btnExportarBkp").onclick = function() {
-  if (!window.resolveLocalFileSystemURL || !window.cordova || !cordova.file) {
-    alert("Disponivel apenas no app Android.");
-    return;
-  }
-  var pacote = { data: new Date().toISOString(), config: {}, cifras: {} };
-  try {
-    for (var i = 0; i < localStorage.length; i++) {
-      var k = localStorage.key(i);
-      pacote.config[k] = localStorage.getItem(k);
-    }
-  } catch (e) {}
-
-  window.resolveLocalFileSystemURL(cordova.file.externalRootDirectory, function(root) {
-    root.getDirectory("CifrasAcustica", { create: true }, function(dirCifras) {
-      dirCifras.createReader().readEntries(function(entries) {
-        var txts = entries.filter(function(e) { return e.isFile && e.name.toLowerCase().endsWith(".txt"); });
-        var pendentes = txts.length;
-
-        function gravarArquivoBackup() {
-          root.getDirectory("Download", { create: true }, function(dirDown) {
-            dirDown.getFile("Backup_AcusticaPro.json", { create: true }, function(fe) {
-              fe.createWriter(function(w) {
-                w.onwriteend = function() {
-                  alert("Backup salvo com sucesso!\nPasta: Download / Backup_AcusticaPro.json\nTotal de cifras: " + Object.keys(pacote.cifras).length);
-                };
-                w.write(new Blob([JSON.stringify(pacote, null, 2)], { type: "application/json;charset=utf-8" }));
-              });
-            });
-          });
-        }
-
-        if (pendentes === 0) { gravarArquivoBackup(); return; }
-
-        txts.forEach(function(fe) {
-          fe.file(function(file) {
-            var r = new FileReader();
-            r.onload = function(ev) {
-              pacote.cifras[fe.name] = ev.target.result;
-              pendentes--;
-              if (pendentes === 0) gravarArquivoBackup();
-            };
-            r.readAsText(file, "UTF-8");
-          });
-        });
-      });
-    });
-  });
-};
-
-document.getElementById("btnImportarBkp").onclick = function() { seletorBkp.click(); };
-
-seletorBkp.onchange = function() {
-  var arq = seletorBkp.files.item(0);
-  if (!arq) return;
-  var r = new FileReader();
-  r.onload = function(e) { restaurarDeJson(e.target.result); };
-  r.readAsText(arq, "UTF-8");
-};
-
-function restaurarDeJson(conteudoJson) {
-  try {
-    var pacote = JSON.parse(conteudoJson);
-    if (!pacote || !pacote.cifras) { alert("Arquivo de backup invalido."); return; }
-
-    if (pacote.config) {
-      Object.keys(pacote.config).forEach(function(k) {
-        try { localStorage.setItem(k, pacote.config[k]); } catch (e) {}
-      });
-    }
-
-    var nomes = Object.keys(pacote.cifras);
-    if (!window.resolveLocalFileSystemURL || !window.cordova || !cordova.file || nomes.length === 0) {
-      alert("Configuracoes restauradas! (" + nomes.length + " cifras no backup)");
-      return;
-    }
-
-    window.resolveLocalFileSystemURL(cordova.file.externalRootDirectory, function(root) {
-      root.getDirectory("CifrasAcustica", { create: true }, function(dirCifras) {
-        var pendentes = nomes.length;
-        nomes.forEach(function(nome) {
-          dirCifras.getFile(nome, { create: true }, function(fe) {
-            fe.createWriter(function(w) {
-              w.onwriteend = function() {
-                pendentes--;
-                if (pendentes === 0) {
-                  painelBkp.style.display = "none";
-                  alert("Restauracao concluida! " + nomes.length + " cifras salvas em CifrasAcustica.");
-                }
-              };
-              w.write(new Blob([pacote.cifras[nome]], { type: "text/plain;charset=utf-8" }));
-            });
-          });
-        });
-      });
-    });
-  } catch (err) {
-    alert("Erro ao ler arquivo de backup: " + err.message);
-  }
+if (!window.resolveLocalFileSystemURL || !window.cordova || !cordova.file) { alert("Apenas no app Android."); return; }
+var pacote = { data: new Date().toISOString(), config: {}, cifras: {} };
+try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); pacote.config[k] = localStorage.getItem(k); } } catch (e) {}
+window.resolveLocalFileSystemURL(cordova.file.externalRootDirectory, function(root) {
+root.getDirectory("CifrasAcustica", { create: true }, function(dirCifras) {
+dirCifras.createReader().readEntries(function(entries) {
+var txts = entries.filter(function(e) { return e.isFile && e.name.toLowerCase().endsWith(".txt"); });
+var pendentes = txts.length;
+function gravarBkp() {
+root.getDirectory("Download", { create: true }, function(dirDown) {
+dirDown.getFile("Backup_AcusticaPro.json", { create: true }, function(fe) {
+fe.createWriter(function(w) {
+w.onwriteend = function() { alert("Backup salvo em Download / Backup_AcusticaPro.json (" + Object.keys(pacote.cifras).length + " cifras)"); };
+w.write(new Blob([JSON.stringify(pacote, null, 2)], { type: "application/json;charset=utf-8" }));
+});
+});
+});
 }
-
+if (pendentes === 0) { gravarBkp(); return; }
+txts.forEach(function(fe) {
+fe.file(function(file) {
+var r = new FileReader();
+r.onload = function(ev) { pacote.cifras[fe.name] = ev.target.result; pendentes--; if (pendentes === 0) gravarBkp(); };
+r.readAsText(file, "UTF-8");
+});
+});
+});
+});
+});
+};
+document.getElementById("btnImportarBkp").onclick = function() { seletorBkp.click(); };
+seletorBkp.onchange = function() {
+var arq = seletorBkp.files.item(0); if (!arq) return;
+var r = new FileReader(); r.onload = function(e) { restaurarDeJson(e.target.result); }; r.readAsText(arq, "UTF-8");
+};
+function restaurarDeJson(conteudoJson) {
+try {
+var pacote = JSON.parse(conteudoJson);
+if (!pacote || !pacote.cifras) { alert("Backup invalido."); return; }
+if (pacote.config) Object.keys(pacote.config).forEach(function(k) { try { localStorage.setItem(k, pacote.config[k]); } catch (e) {} });
+var nomes = Object.keys(pacote.cifras);
+if (!window.resolveLocalFileSystemURL || !window.cordova || !cordova.file || nomes.length === 0) { alert("Restaurado!"); return; }
+window.resolveLocalFileSystemURL(cordova.file.externalRootDirectory, function(root) {
+root.getDirectory("CifrasAcustica", { create: true }, function(dirCifras) {
+var pendentes = nomes.length;
+nomes.forEach(function(nome) {
+dirCifras.getFile(nome, { create: true }, function(fe) {
+fe.createWriter(function(w) {
+w.onwriteend = function() { pendentes--; if (pendentes === 0) { painelBkp.style.display = "none"; alert("Restauracao concluida! (" + nomes.length + " cifras)"); } };
+w.write(new Blob([pacote.cifras[nome]], { type: "text/plain;charset=utf-8" }));
+});
+});
+});
+});
+});
+} catch (err) { alert("Erro no backup: " + err.message); }
+}
 document.addEventListener("deviceready", function() { if (window.plugins && window.plugins.insomnia) window.plugins.insomnia.keepAwake(); }, false);
