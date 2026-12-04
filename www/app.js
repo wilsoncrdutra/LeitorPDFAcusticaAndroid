@@ -16,12 +16,18 @@ var setlistAtiva = null, idxSetlist = 0, timerBpm = null;
 
 function ajustarAlt() {
   var h = window.innerHeight || document.documentElement.clientHeight || 600;
-  if (document.body.classList.contains("tela-cheia")) { caixa.style.height = h + "px"; areaTxt.style.height = h + "px"; }
-  else {
+  if (document.body.classList.contains("tela-cheia")) {
+    caixa.style.height = h + "px";
+    areaTxt.style.height = h + "px";
+  } else {
     var o = document.getElementById("topoApp").offsetHeight + barraSetAtivo.offsetHeight + bPdf.offsetHeight + bTxt.offsetHeight + bRol.offsetHeight + 16;
-    var l = Math.max(200, h - o) + "px"; caixa.style.height = l; areaTxt.style.height = l;
+    var l = Math.max(220, h - o);
+    caixa.style.height = l + "px";
+    areaTxt.style.height = l + "px";
+    if (editorTxt) editorTxt.style.height = Math.max(200, l - 16) + "px";
   }
 }
+
 window.onresize = ajustarAlt;
 
 if (typeof pdfjsLib !== "undefined") { pdfjsLib.GlobalWorkerOptions.workerSrc = "pdf.worker.js"; pdfjsLib.disableWorker = true; }
