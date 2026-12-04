@@ -1,6 +1,11 @@
 window.onerror = function (msg, url, linha) {
   alert("Erro na linha " + linha + ": " + msg);
 };
+function ligarClique(id, fn) {
+  var el = document.getElementById(id);
+  if (el) el.onclick = fn;
+}
+
 
 var aviso = document.getElementById("aviso"), exp = document.getElementById("explorador");
 var painelSet = document.getElementById("painelSetlist"), conteudoSet = document.getElementById("conteudoSetlist");
@@ -32,9 +37,47 @@ document.getElementById("btnNoite").onclick = function () {
   if (modo === "pdf" && pdfDoc) desenhar(pag);
   if (modo === "txt") pintarAcordes();
 };
+
+document.getElementById("btnHome").onclick = function () {
+  pararRolar();
+  if (timerBpm) { clearInterval(timerBpm); timerBpm = null; document.getElementById("btnBpm").textContent = "Play"; document.getElementById("ledBpm").classList.remove("batida"); }
+  setlistAtiva = null; barraSetAtivo.style.display = "none";
+  exp.style.display = "none"; painelSet.style.display = "none";
+  var pb = document.getElementById("painelBkp"); if (pb) pb.style.display = "none";
+  caixa.style.display = "none"; areaTxt.style.display = "none";
+  bPdf.style.display = "none"; bTxt.style.display = "none"; bRol.style.display = "none";
+  modo = ""; pdfDoc = null; nomeArq = "";
+  document.getElementById("titulo").textContent = "Acustica";
+  aviso.style.display = "block";
+  aviso.textContent = "Toque em 'Pastas', 'Setlist' ou '➕ Cifra' para comecar.";
+};
+
+
 document.getElementById("btnAbrir").onclick = function () { pararRolar(); seletor.click(); };
 
 // Metrônomo Visual + Pulso Suave
+var audioCtxBpm = null;
+function tocarClickBpm() {
+  try {
+    if (!audioCtxBpm) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtxBpm = new AC();
+    }
+    if (audioCtxBpm) {
+      var osc = audioCtxBpm.createOscillator();
+      var gain = audioCtxBpm.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.4, audioCtxBpm.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtxBpm.currentTime + 0.06);
+      osc.connect(gain);
+      gain.connect(audioCtxBpm.destination);
+      osc.start(audioCtxBpm.currentTime);
+      osc.stop(audioCtxBpm.currentTime + 0.06);
+    }
+  } catch (e) { }
+}
+
 var audioCtxBpm = null;
 function tocarClickBpm() {
   try {
@@ -77,6 +120,7 @@ document.getElementById("btnBpm").onclick = function () {
     setTimeout(function () { led.classList.remove("batida"); }, 100);
   }, ms);
 };
+
 
 
 // Transposição de Tom
@@ -248,6 +292,51 @@ function desenharListaSetlists() {
     bApagarS.onclick = function () {
       if (confirm("Excluir repertorio '" + nomeSet + "'?")) { delete sets[nomeSet]; gravarSetlists(sets); desenharListaSetlists(); }
     };
+
+    var bAddM = document.createElement("button"); bAddM.type = "button"; bAddM.className = "laranja"; bAddM.textContent = "➕ Musicas";
+    bAddM.onclick = function () {
+      if (!window.resolveLocalFileSystemURL || !window.cordova || !cordova.file) return;
+      var pastaBusca = cordova.file.externalRootDirectory + "CifrasAcustica/";
+      try { if (localStorage.getItem("ultima_pasta_pdf")) pastaBusca = localStorage.getItem("ultima_pasta_pdf"); } catch (e) { }
+
+      window.resolveLocalFileSystemURL(pastaBusca, function (dir) {
+        dir.createReader().readEntries(function (entries) {
+          var arqs = entries.filter(function (e) {
+            var low = e.name.toLowerCase();
+            return e.isFile && (low.endsWith(".txt") || low.endsWith(".pdf"));
+          });
+          if (arqs.length === 0) { alert("Nenhuma musica encontrada na pasta atual. Abra a pasta desejada em 'Pastas' primeiro."); return; }
+          arqs.sort(function (a, b) { return a.name.localeCompare(b.name); });
+
+          var boxSel = document.createElement("div");
+          boxSel.style.background = "rgba(216,125,42,0.12)"; boxSel.style.padding = "8px"; boxSel.style.marginTop = "8px"; boxSel.style.borderRadius = "6px";
+          boxSel.innerHTML = "<div style='font-weight:bold; font-size:12px; margin-bottom:6px;'>Toque nas musicas para adicionar a '" + nomeSet + "':</div>";
+
+          arqs.forEach(function (fe) {
+            var opt = document.createElement("div");
+            opt.className = "item"; opt.style.padding = "8px 4px";
+            opt.textContent = "➕ " + fe.name;
+            opt.onclick = function () {
+              sets[nomeSet].push({ nome: fe.name, url: fe.nativeURL });
+              gravarSetlists(sets);
+              opt.textContent = "✅ " + fe.name + " (Adicionada)";
+              opt.style.opacity = "0.7";
+            };
+            boxSel.appendChild(opt);
+          });
+
+          var bOk = document.createElement("button"); bOk.type = "button"; bOk.className = "verde"; bOk.textContent = "Concluir"; bOk.style.marginTop = "6px";
+          bOk.onclick = function () { desenharListaSetlists(); };
+          boxSel.appendChild(bOk);
+          bloco.appendChild(boxSel);
+        });
+      });
+    };
+
+    var acS = document.createElement("div"); acS.style.display = "flex"; acS.style.gap = "4px";
+    acS.appendChild(bAddM); acS.appendChild(bTocar); acS.appendChild(bApagarS); topoS.appendChild(acS); bloco.appendChild(topoS);
+
+
     var acS = document.createElement("div"); acS.style.display = "flex"; acS.style.gap = "4px";
     acS.appendChild(bTocar); acS.appendChild(bApagarS); topoS.appendChild(acS); bloco.appendChild(topoS);
     lista.forEach(function (item, i) {
