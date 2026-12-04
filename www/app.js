@@ -288,7 +288,7 @@ function desenharListaSetlists() {
       setlistAtiva = { nome: nomeSet, itens: lista }; idxSetlist = 0;
       painelSet.style.display = "none"; abrirItemSetlist(0);
     };
-    var bApagarS = document.createElement("button"); bApagarS.type = "button"; bApagarS.className = "vermelho"; bApagarS.textContent = "🗑";
+    var bApagarS = document.createElement("button"); bApagarS.type = "button"; bApagarS.className = "vermelho"; bApagarS.textContent = "Excluir";
     bApagarS.onclick = function () {
       if (confirm("Excluir repertorio '" + nomeSet + "'?")) { delete sets[nomeSet]; gravarSetlists(sets); desenharListaSetlists(); }
     };
@@ -341,11 +341,19 @@ function desenharListaSetlists() {
     acS.appendChild(bTocar); acS.appendChild(bApagarS); topoS.appendChild(acS); bloco.appendChild(topoS);
     lista.forEach(function (item, i) {
       var row = document.createElement("div"); row.className = "item";
-      row.innerHTML = "" + (i + 1) + ". " + item.nome + "";
-      row.querySelector(".item-nome").onclick = function () {
+      var spNome = document.createElement("span");
+      spNome.className = "item-nome";
+      spNome.textContent = (i + 1) + ". " + item.nome;
+      spNome.onclick = function () {
         setlistAtiva = { nome: nomeSet, itens: lista }; idxSetlist = i;
         painelSet.style.display = "none"; abrirItemSetlist(i);
       };
+      row.appendChild(spNome);
+
+      var bRem = document.createElement("button"); bRem.type = "button"; bRem.className = "azul"; bRem.textContent = "X";
+      bRem.onclick = function () { sets[nomeSet].splice(i, 1); gravarSetlists(sets); desenharListaSetlists(); };
+      row.appendChild(bRem); bloco.appendChild(row);
+
       var bRem = document.createElement("button"); bRem.type = "button"; bRem.className = "azul"; bRem.textContent = "X";
       bRem.onclick = function () { sets[nomeSet].splice(i, 1); gravarSetlists(sets); desenharListaSetlists(); };
       row.appendChild(bRem); bloco.appendChild(row);
@@ -478,7 +486,7 @@ function navPasta(url) {
             f.moveTo(dir, novoNome, function () { navPasta(url); }, function () { alert("Nao foi possivel renomear (o Cartao SD bloqueia alteracoes)."); });
           };
           // Excluir Arquivo
-          var bDel = document.createElement("button"); bDel.type = "button"; bDel.className = "vermelho"; bDel.textContent = "🗑";
+          var bDel = document.createElement("button"); bDel.type = "button"; bDel.className = "vermelho"; bDel.textContent = "Excluir";
           bDel.onclick = function (ev) {
             ev.stopPropagation();
             if (!confirm("Tem certeza que deseja excluir '" + f.name + "'?")) return;
