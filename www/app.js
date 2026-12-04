@@ -3,7 +3,7 @@ var caixa = document.getElementById("caixaCanvas"), areaTxt = document.getElemen
 var leitorTxt = document.getElementById("leitorTxt"), editorTxt = document.getElementById("editorTxt");
 var bPdf = document.getElementById("barraPdf"), bTxt = document.getElementById("barraTxt"), bRol = document.getElementById("barraRolar");
 var canvas = document.getElementById("folha"), ctx = canvas.getContext("2d"), seletor = document.getElementById("seletor");
-var pdfDoc = null, pag = 1, escala = 1.5, angulo = 0, nomeArq = "", modo = "", txtBruto = "", tamTxt = 16;
+var pdfDoc = null, pag = 1, escala = 1.5, angulo = 0, nomeArq = "", modo = "", txtBruto = "", tamTxt = 16, deslocTom = 0;
 var timerRolar = null, trocando = false, acum = 0, hist = [];
 
 function ajustarAlt() {
@@ -26,6 +26,59 @@ document.getElementById("btnNoite").onclick = function() {
 };
 document.getElementById("btnAbrir").onclick = function() { pararRolar(); seletor.click(); };
 
+// Motor de Transposição de Tom (meio em meio tom preservando espaços)
+var NOTAS_S = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+var MAPA_N = { "C":0,"B#":0,"C#":1,"Db":1,"D":2,"D#":3,"Eb":3,"E":4,"Fb":4,"F":5,"E#":5,"F#":6,"Gb":6,"G":7,"G#":8,"Ab":8,"A":9,"A#":10,"Bb":10,"B":11,"Cb":11 };
+
+function moverNota(nota, semi) {
+  var idx = MAPA_N[nota];
+  if (idx === undefined) return nota;
+  var novo = (idx + semi) % 12;
+  if (novo < 0) novo += 12;
+  return NOTAS_S[novo];
+}
+
+function transporAcorde(ac, semi) {
+  return ac.replace(/^([A-G][#b]?)(.*?)(\/([A-G][#b]?))?$/, function(_, n1, meio, barra, n2) {
+    var r = moverNota(n1, semi) + (meio || "");
+    if (n2) r += "/" + moverNota(n2, semi);
+    return r;
+  });
+}
+
+function transporTexto(semi) {
+  deslocTom += semi;
+  document.getElementById("infoTom").textContent = (deslocTom > 0 ? "+" + deslocTom : deslocTom);
+  var rxToken = /^([A-G][#b]?(?:m|maj|min|dim|aug|sus|add)?[0-9]*(?:\([#b0-9,+]+\))?(?:\/[A-G][#b]?)?)$/;
+
+  txtBruto = txtBruto.split("\n").map(function(linha) {
+    // Também atualiza linha "Tom: X" se existir
+    if (/^\s*tom\s*:/i.test(linha)) {
+      return linha.replace(/(\b[A-G][#b]?m?\b)/, function(m) { return transporAcorde(m, semi); });
+    }
+    var tk = linha.trim().split(/\s+/), ac = 0;
+    tk.forEach(function(t) { if (rxToken.test(t)) ac++; });
+    if (tk.length === 0 || ac < Math.ceil(tk.length * 0.5)) return linha;
+
+    // Substitui cada acorde ajustando os espaços seguintes para não deslocar a linha
+    return linha.replace(/([A-G][#b]?(?:m|maj|min|dim|aug|sus|add)?[0-9]*(?:\([#b0-9,+]+\))?(?:\/[A-G][#b]?)?)(\s*)/g, function(_, acorde, espacos) {
+      var novoAc = transporAcorde(acorde, semi);
+      var diff = novoAc.length - acorde.length;
+      if (diff > 0 && espacos.length > 1) {
+        espacos = espacos.slice(0, Math.max(1, espacos.length - diff));
+      } else if (diff < 0 && espacos.length > 0) {
+        espacos += Array(Math.abs(diff) + 1).join(" ");
+      }
+      return novoAc + espacos;
+    });
+  }).join("\n");
+
+  pintarAcordes();
+}
+
+document.getElementById("tomMais").onclick = function() { if (modo === "txt") transporTexto(1); };
+document.getElementById("tomMenos").onclick = function() { if (modo === "txt") transporTexto(-1); };
+
 function pintarAcordes() {
   var cor = document.getElementById("corAcorde").value;
   var rx = /\b([A-G][#b]?(?:m|maj|min|dim|aug|sus|add)?[0-9]*(?:\([#b0-9,+]+\))?(?:\/[A-G][#b]?)?)\b/g;
@@ -40,7 +93,8 @@ document.getElementById("corAcorde").onchange = function() { try { localStorage.
 try { if (localStorage.getItem("cor_c")) document.getElementById("corAcorde").value = localStorage.getItem("cor_c"); } catch (e) {}
 
 document.getElementById("btnNovoTxt").onclick = function() {
-  pararRolar(); modo = "txt"; exp.style.display = "none"; aviso.style.display = "none";
+  pararRolar(); modo = "txt"; deslocTom = 0; document.getElementById("infoTom").textContent = "0";
+  exp.style.display = "none"; aviso.style.display = "none";
   caixa.style.display = "none"; bPdf.style.display = "none"; bRol.style.display = "none";
   bTxt.style.display = "block"; areaTxt.style.display = "block";
   document.getElementById("nomeTxt").value = ""; document.getElementById("titulo").textContent = "Nova Cifra";
@@ -118,39 +172,36 @@ function addUnid(rot, url) {
 function navPasta(url) {
   exp.style.display = "block"; exp.innerHTML = "<p>Abrindo...</p>";
   window.resolveLocalFileSystemURL(url, function(dir) {
-    dir.createReader().readEntries(function(es) {
-      try { localStorage.setItem("ultima_pasta_pdf", url); } catch (e) {}
-      var ps = [], fs = [];
-      es.forEach(function(e) {
-        if (e.name.charAt(0) === ".") return;
-        var low = e.name.toLowerCase();
-        if (e.isDirectory) ps.push(e);
-        else if (e.isFile && (low.endsWith(".pdf") || low.endsWith(".txt"))) fs.push(e);
-      });
-      ps.sort(function(a, b) { return a.name.localeCompare(b.name); });
-      fs.sort(function(a, b) { return a.name.localeCompare(b.name); });
-
-      exp.innerHTML = "";
-      var cab = document.createElement("div"); cab.className = "cab-exp";
-      var b1 = document.createElement("button"); b1.type = "button"; b1.className = "azul"; b1.textContent = "🏠 Unidades"; b1.onclick = verUnidades;
-      var b2 = document.createElement("button"); b2.type = "button"; b2.className = "azul"; b2.textContent = "⬅ Voltar";
-      b2.onclick = function() { if (hist.length > 0) navPasta(hist.pop()); else verUnidades(); };
-      var b3 = document.createElement("button"); b3.type = "button"; b3.className = "azul"; b3.textContent = "X"; b3.onclick = function() { exp.style.display = "none"; };
-      var inf = document.createElement("div"); inf.className = "url-txt"; inf.textContent = decodeURIComponent(url.replace("file://", ""));
-      cab.appendChild(b1); cab.appendChild(b2); cab.appendChild(b3); cab.appendChild(inf); exp.appendChild(cab);
-
-      if (ps.length === 0 && fs.length === 0) { var v = document.createElement("p"); v.textContent = "Pasta vazia."; exp.appendChild(v); return; }
-      ps.forEach(function(s) { var d = document.createElement("div"); d.className = "item pasta"; d.textContent = "📁 " + s.name; d.onclick = function() { hist.push(url); navPasta(s.nativeURL); }; exp.appendChild(d); });
-      fs.forEach(function(f) { var d = document.createElement("div"); d.className = "item"; d.textContent = (f.name.toLowerCase().endsWith(".txt") ? "📝 " : "📄 ") + f.name; d.onclick = function() { exp.style.display = "none"; abrirFE(f); }; exp.appendChild(d); });
-    }, verUnidades);
-  }, verUnidades);
+dir.createReader().readEntries(function(es) {
+try { localStorage.setItem("ultima_pasta_pdf", url); } catch (e) {}
+var ps = [], fs = [];
+es.forEach(function(e) {
+if (e.name.charAt(0) === ".") return;
+var low = e.name.toLowerCase();
+if (e.isDirectory) ps.push(e);
+else if (e.isFile && (low.endsWith(".pdf") || low.endsWith(".txt"))) fs.push(e);
+});
+ps.sort(function(a, b) { return a.name.localeCompare(b.name); });
+fs.sort(function(a, b) { return a.name.localeCompare(b.name); });
+exp.innerHTML = "";
+var cab = document.createElement("div"); cab.className = "cab-exp";
+var b1 = document.createElement("button"); b1.type = "button"; b1.className = "azul"; b1.textContent = "🏠 Unidades"; b1.onclick = verUnidades;
+var b2 = document.createElement("button"); b2.type = "button"; b2.className = "azul"; b2.textContent = "⬅ Voltar";
+b2.onclick = function() { if (hist.length > 0) navPasta(hist.pop()); else verUnidades(); };
+var b3 = document.createElement("button"); b3.type = "button"; b3.className = "azul"; b3.textContent = "X"; b3.onclick = function() { exp.style.display = "none"; };
+var inf = document.createElement("div"); inf.className = "url-txt"; inf.textContent = decodeURIComponent(url.replace("file://", ""));
+cab.appendChild(b1); cab.appendChild(b2); cab.appendChild(b3); cab.appendChild(inf); exp.appendChild(cab);
+if (ps.length === 0 && fs.length === 0) { var v = document.createElement("p"); v.textContent = "Pasta vazia."; exp.appendChild(v); return; }
+ps.forEach(function(s) { var d = document.createElement("div"); d.className = "item pasta"; d.textContent = "📁 " + s.name; d.onclick = function() { hist.push(url); navPasta(s.nativeURL); }; exp.appendChild(d); });
+fs.forEach(function(f) { var d = document.createElement("div"); d.className = "item"; d.textContent = (f.name.toLowerCase().endsWith(".txt") ? "📝 " : "📄 ") + f.name; d.onclick = function() { exp.style.display = "none"; abrirFE(f); }; exp.appendChild(d); });
+}, verUnidades);
+}, verUnidades);
 }
-
 function abrirFE(fe) {
-  aviso.style.display = "block"; aviso.textContent = "Abrindo " + fe.name + "...";
-  nomeArq = fe.name; document.getElementById("titulo").textContent = nomeArq;
-  fe.file(function(file) {
-    var r = new FileReader();
+aviso.style.display = "block"; aviso.textContent = "Abrindo " + fe.name + "...";
+nomeArq = fe.name; document.getElementById("titulo").textContent = nomeArq;
+fe.file(function(file) {
+var r = new FileReader();
 if (nomeArq.toLowerCase().endsWith(".txt")) { r.onload = function(e) { abrirTxt(nomeArq, e.target.result); }; r.readAsText(file, "UTF-8"); }
 else { r.onload = function(e) { abrirPdf(new Uint8Array(e.target.result)); }; r.readAsArrayBuffer(file); }
 });
@@ -163,7 +214,8 @@ if (nomeArq.toLowerCase().endsWith(".txt")) { r.onload = function(e) { abrirTxt(
 else { r.onload = function(e) { abrirPdf(new Uint8Array(e.target.result)); }; r.readAsArrayBuffer(arq); }
 };
 function abrirTxt(nome, txt) {
-modo = "txt"; txtBruto = txt; aviso.style.display = "none"; caixa.style.display = "none"; bPdf.style.display = "none";
+modo = "txt"; txtBruto = txt; deslocTom = 0; document.getElementById("infoTom").textContent = "0";
+aviso.style.display = "none"; caixa.style.display = "none"; bPdf.style.display = "none";
 bTxt.style.display = "block"; bRol.style.display = "block"; areaTxt.style.display = "block";
 document.getElementById("nomeTxt").value = nome; pintarAcordes();
 editorTxt.style.display = "none"; leitorTxt.style.display = "block";
