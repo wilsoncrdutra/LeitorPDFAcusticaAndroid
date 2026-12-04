@@ -293,4 +293,121 @@ document.getElementById("prox").onclick = function() { if (pdfDoc && pag < pdfDo
 document.getElementById("ir").onclick = function() { var v = parseInt(document.getElementById("numPag").value, 10); if (pdfDoc && v >= 1 && v <= pdfDoc.numPages) { pag = v; desenhar(pag); caixa.scrollTop = 0; } };
 document.getElementById("zMais").onclick = function() { if (pdfDoc && escala < 3.5) { escala += 0.25; desenhar(pag); } };
 document.getElementById("zMenos").onclick = function() { if (pdfDoc && escala > 0.4) { escala -= 0.25; desenhar(pag); } };
+
+// Backup & Restauração (.json)
+var painelBkp = document.getElementById("painelBkp");
+var seletorBkp = document.getElementById("seletorBkp");
+
+document.getElementById("btnBkpMenu").onclick = function() {
+  pararRolar();
+  exp.style.display = "none";
+  painelBkp.style.display = (painelBkp.style.display === "block") ? "none" : "block";
+  ajustarAlt();
+};
+document.getElementById("btnFecharBkp").onclick = function() {
+  painelBkp.style.display = "none";
+  ajustarAlt();
+};
+
+document.getElementById("btnExportarBkp").onclick = function() {
+  if (!window.resolveLocalFileSystemURL || !window.cordova || !cordova.file) {
+    alert("Disponivel apenas no app Android.");
+    return;
+  }
+  var pacote = { data: new Date().toISOString(), config: {}, cifras: {} };
+  try {
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      pacote.config[k] = localStorage.getItem(k);
+    }
+  } catch (e) {}
+
+  window.resolveLocalFileSystemURL(cordova.file.externalRootDirectory, function(root) {
+    root.getDirectory("CifrasAcustica", { create: true }, function(dirCifras) {
+      dirCifras.createReader().readEntries(function(entries) {
+        var txts = entries.filter(function(e) { return e.isFile && e.name.toLowerCase().endsWith(".txt"); });
+        var pendentes = txts.length;
+
+        function gravarArquivoBackup() {
+          root.getDirectory("Download", { create: true }, function(dirDown) {
+            dirDown.getFile("Backup_AcusticaPro.json", { create: true }, function(fe) {
+              fe.createWriter(function(w) {
+                w.onwriteend = function() {
+                  alert("Backup salvo com sucesso!\nPasta: Download / Backup_AcusticaPro.json\nTotal de cifras: " + Object.keys(pacote.cifras).length);
+                };
+                w.write(new Blob([JSON.stringify(pacote, null, 2)], { type: "application/json;charset=utf-8" }));
+              });
+            });
+          });
+        }
+
+        if (pendentes === 0) { gravarArquivoBackup(); return; }
+
+        txts.forEach(function(fe) {
+          fe.file(function(file) {
+            var r = new FileReader();
+            r.onload = function(ev) {
+              pacote.cifras[fe.name] = ev.target.result;
+              pendentes--;
+              if (pendentes === 0) gravarArquivoBackup();
+            };
+            r.readAsText(file, "UTF-8");
+          });
+        });
+      });
+    });
+  });
+};
+
+document.getElementById("btnImportarBkp").onclick = function() { seletorBkp.click(); };
+
+seletorBkp.onchange = function() {
+  var arq = seletorBkp.files.item(0);
+  if (!arq) return;
+  var r = new FileReader();
+  r.onload = function(e) { restaurarDeJson(e.target.result); };
+  r.readAsText(arq, "UTF-8");
+};
+
+function restaurarDeJson(conteudoJson) {
+  try {
+    var pacote = JSON.parse(conteudoJson);
+    if (!pacote || !pacote.cifras) { alert("Arquivo de backup invalido."); return; }
+
+    if (pacote.config) {
+      Object.keys(pacote.config).forEach(function(k) {
+        try { localStorage.setItem(k, pacote.config[k]); } catch (e) {}
+      });
+    }
+
+    var nomes = Object.keys(pacote.cifras);
+    if (!window.resolveLocalFileSystemURL || !window.cordova || !cordova.file || nomes.length === 0) {
+      alert("Configuracoes restauradas! (" + nomes.length + " cifras no backup)");
+      return;
+    }
+
+    window.resolveLocalFileSystemURL(cordova.file.externalRootDirectory, function(root) {
+      root.getDirectory("CifrasAcustica", { create: true }, function(dirCifras) {
+        var pendentes = nomes.length;
+        nomes.forEach(function(nome) {
+          dirCifras.getFile(nome, { create: true }, function(fe) {
+            fe.createWriter(function(w) {
+              w.onwriteend = function() {
+                pendentes--;
+                if (pendentes === 0) {
+                  painelBkp.style.display = "none";
+                  alert("Restauracao concluida! " + nomes.length + " cifras salvas em CifrasAcustica.");
+                }
+              };
+              w.write(new Blob([pacote.cifras[nome]], { type: "text/plain;charset=utf-8" }));
+            });
+          });
+        });
+      });
+    });
+  } catch (err) {
+    alert("Erro ao ler arquivo de backup: " + err.message);
+  }
+}
+
 document.addEventListener("deviceready", function() { if (window.plugins && window.plugins.insomnia) window.plugins.insomnia.keepAwake(); }, false);
