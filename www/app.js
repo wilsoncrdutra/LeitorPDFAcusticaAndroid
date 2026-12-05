@@ -503,33 +503,41 @@ document.getElementById("btnLocais").onclick = function () {
   if (u) { hist = []; navPasta(u); } else { verUnidades(); }
 };
 function verUnidades() {
-  hist = []; exp.style.display = "block";
-  exp.innerHTML = "Escolha a unidade:X";
+  hist = [];
+  exp.style.display = "block";
+  exp.innerHTML = "<div class='cab-exp'><strong>Escolha a unidade:</strong><button type='button' class='azul' id='bFecU'>X</button></div><div id='lUnid'></div>";
   var btnF = document.getElementById("bFecU");
   if (btnF) btnF.onclick = function () { document.getElementById("btnHome").onclick(); };
+
   var raizInterna = (window.cordova && cordova.file && cordova.file.externalRootDirectory) ? cordova.file.externalRootDirectory : "file:///storage/emulated/0/";
   adicionarBotaoUnidade("🎸 Minhas Cifras (CifrasAcustica)", raizInterna + "CifrasAcustica/");
   adicionarBotaoUnidade("📱 Memoria Interna", raizInterna);
+
   ["file:///storage/extSdCard/", "file:///storage/sdcard1/", "file:///mnt/extSdCard/", "file:///mnt/external_sd/"].forEach(function (u) { addUnid("💾 Cartao SD", u); });
   ["file:///storage/", "file:///mnt/"].forEach(function (r) {
     window.resolveLocalFileSystemURL(r, function (d) {
       d.createReader().readEntries(function (es) {
         es.forEach(function (e) {
           var n = e.name.toLowerCase();
-          if (e.isDirectory && ["emulated", "self", "asec", "obb", "secure", "sdcard0"].indexOf(n) === -1) addUnid("💾 Unidade (" + e.name + ")", e.nativeURL);
+          if (e.isDirectory && ["emulated", "self", "asec", "obb", "secure", "sdcard0"].indexOf(n) === -1) {
+            addUnid("💾 Unidade (" + e.name + ")", e.nativeURL);
+          }
         });
       });
     }, function () { });
   });
 }
+
 function adicionarBotaoUnidade(rot, url) {
   var l = document.getElementById("lUnid");
   if (!l || l.innerHTML.indexOf(url) !== -1) return;
-  var d = document.createElement("div"); d.className = "item pasta";
-  d.innerHTML = "" + rot + "" + decodeURIComponent(url.replace("file://", "")) + "";
+  var d = document.createElement("div");
+  d.className = "item pasta";
+  d.innerHTML = "<div class='item-nome'>" + rot + "<span class='url-txt'>" + decodeURIComponent(url.replace("file://", "")) + "</span></div>";
   d.onclick = function () { hist = []; navPasta(url); };
   l.appendChild(d);
 }
+
 function addUnid(rot, url) {
   window.resolveLocalFileSystemURL(url, function (dir) {
     dir.createReader().readEntries(function (es) {
@@ -537,6 +545,7 @@ function addUnid(rot, url) {
     }, function () { });
   }, function () { });
 }
+
 function navPasta(url) {
   exp.style.display = "block"; exp.innerHTML = "Abrindo...";
   window.resolveLocalFileSystemURL(url, function (dir) {
