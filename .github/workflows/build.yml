@@ -58,13 +58,13 @@ jobs:
           KEYSTORE_SENHA: ${{ secrets.KEYSTORE_SENHA }}
           KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > release.keystore
+          echo "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$GITHUB_WORKSPACE/release.keystore"
           npm install -g cordova@11
           rm -rf platforms plugins package.json
           cordova platform add android@10.1.2 --no-telemetry
           cordova plugin add cordova-plugin-file@6.0.2 --no-telemetry
           cordova plugin add cordova-plugin-insomnia --no-telemetry
-          cordova build android --release --no-telemetry -- --keystore=../../release.keystore --storePassword=$KEYSTORE_SENHA --alias=$KEYSTORE_ALIAS --password=$KEYSTORE_SENHA
+          cordova build android --release --no-telemetry -- --keystore="$GITHUB_WORKSPACE/release.keystore" --storePassword="$KEYSTORE_SENHA" --alias="$KEYSTORE_ALIAS" --password="$KEYSTORE_SENHA"
 
       - name: Disponibilizar APK Release
         uses: actions/upload-artifact@v5
