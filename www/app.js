@@ -50,6 +50,101 @@ function mostrarAvisoFeito(mensagem) {
   fundo.appendChild(box); document.body.appendChild(fundo);
 }
 
+// Janela de Confirmação padrão Madeira & Âmbar
+function confirmarAcao(tituloTexto, mensagem, onConfirmar) {
+  var ant = document.getElementById("modalPadrao");
+  if (ant && ant.parentNode) ant.parentNode.removeChild(ant);
+
+  var fundo = document.createElement("div");
+  fundo.id = "modalPadrao";
+  fundo.style.position = "fixed"; fundo.style.top = "0"; fundo.style.left = "0";
+  fundo.style.width = "100%"; fundo.style.height = "100%";
+  fundo.style.background = "rgba(0,0,0,0.65)"; fundo.style.zIndex = "99999";
+  fundo.style.display = "flex"; fundo.style.alignItems = "center"; fundo.style.justifyContent = "center"; fundo.style.padding = "16px";
+
+  var box = document.createElement("div");
+  box.style.background = document.body.classList.contains("noite") ? "#1f1916" : "#fdfbf7";
+  box.style.color = document.body.classList.contains("noite") ? "#f3e9dc" : "#2c1e16";
+  box.style.border = "2px solid #ffb300"; box.style.borderRadius = "10px";
+  box.style.padding = "16px"; box.style.width = "100%"; box.style.maxWidth = "330px";
+  box.style.textAlign = "center"; box.style.boxShadow = "0 4px 14px rgba(0,0,0,0.45)";
+
+  var tit = document.createElement("div");
+  tit.style.fontWeight = "bold"; tit.style.fontSize = "16px"; tit.style.color = "#d87d2a";
+  tit.style.marginBottom = "8px"; tit.textContent = tituloTexto;
+
+  var msg = document.createElement("div");
+  msg.style.fontSize = "13px"; msg.style.marginBottom = "14px"; msg.style.whiteSpace = "pre-line";
+  msg.textContent = mensagem;
+
+  var linha = document.createElement("div");
+  linha.style.display = "flex"; linha.style.justifyContent = "center"; linha.style.gap = "10px";
+
+  var btnSim = document.createElement("button");
+  btnSim.type = "button"; btnSim.className = "vermelho"; btnSim.style.flex = "1"; btnSim.textContent = "Sim, confirmar";
+  btnSim.onclick = function () {
+    if (fundo.parentNode) fundo.parentNode.removeChild(fundo);
+    if (onConfirmar) onConfirmar();
+  };
+
+  var btnNao = document.createElement("button");
+  btnNao.type = "button"; btnNao.className = "azul"; btnNao.style.flex = "1"; btnNao.textContent = "Cancelar";
+  btnNao.onclick = function () { if (fundo.parentNode) fundo.parentNode.removeChild(fundo); };
+
+  linha.appendChild(btnSim); linha.appendChild(btnNao);
+  box.appendChild(tit); box.appendChild(msg); box.appendChild(linha);
+  fundo.appendChild(box); document.body.appendChild(fundo);
+}
+
+// Janela de Edição / Renomear padrão Madeira & Âmbar
+function pedirTexto(tituloTexto, valorInicial, onSalvar) {
+  var ant = document.getElementById("modalPadrao");
+  if (ant && ant.parentNode) ant.parentNode.removeChild(ant);
+
+  var fundo = document.createElement("div");
+  fundo.id = "modalPadrao";
+  fundo.style.position = "fixed"; fundo.style.top = "0"; fundo.style.left = "0";
+  fundo.style.width = "100%"; fundo.style.height = "100%";
+  fundo.style.background = "rgba(0,0,0,0.65)"; fundo.style.zIndex = "99999";
+  fundo.style.display = "flex"; fundo.style.alignItems = "center"; fundo.style.justifyContent = "center"; fundo.style.padding = "16px";
+
+  var box = document.createElement("div");
+  box.style.background = document.body.classList.contains("noite") ? "#1f1916" : "#fdfbf7";
+  box.style.color = document.body.classList.contains("noite") ? "#f3e9dc" : "#2c1e16";
+  box.style.border = "2px solid #ffb300"; box.style.borderRadius = "10px";
+  box.style.padding = "16px"; box.style.width = "100%"; box.style.maxWidth = "340px";
+  box.style.textAlign = "left"; box.style.boxShadow = "0 4px 14px rgba(0,0,0,0.45)";
+
+  var tit = document.createElement("div");
+  tit.style.fontWeight = "bold"; tit.style.fontSize = "15px"; tit.style.color = "#d87d2a";
+  tit.style.marginBottom = "10px"; tit.textContent = tituloTexto;
+
+  var inp = document.createElement("input");
+  inp.type = "text"; inp.value = valorInicial || "";
+  inp.style.width = "100%"; inp.style.marginBottom = "12px"; inp.style.padding = "9px";
+
+  var linha = document.createElement("div");
+  linha.style.display = "flex"; linha.style.justifyContent = "space-between"; linha.style.gap = "8px";
+
+  var btnOk = document.createElement("button");
+  btnOk.type = "button"; btnOk.className = "verde"; btnOk.style.flex = "1"; btnOk.textContent = "Salvar";
+  btnOk.onclick = function () {
+    var v = inp.value.trim();
+    if (!v) return;
+    if (fundo.parentNode) fundo.parentNode.removeChild(fundo);
+    if (onSalvar) onSalvar(v);
+  };
+
+  var btnCanc = document.createElement("button");
+  btnCanc.type = "button"; btnCanc.className = "azul"; btnCanc.textContent = "Cancelar";
+  btnCanc.onclick = function () { if (fundo.parentNode) fundo.parentNode.removeChild(fundo); };
+
+  linha.appendChild(btnOk); linha.appendChild(btnCanc);
+  box.appendChild(tit); box.appendChild(inp); box.appendChild(linha);
+  fundo.appendChild(box); document.body.appendChild(fundo);
+  inp.focus();
+}
+
 // Item 2: Limpa toda a tela ao navegar (preservando ultima_pasta_pdf e setlists salvos)
 function limparTelaGeral(manterSetlistAtiva) {
   pararRolar();
@@ -442,11 +537,12 @@ function desenharListaSetlists() {
     };
     var bApagarS = document.createElement("button"); bApagarS.type = "button"; bApagarS.className = "vermelho"; bApagarS.textContent = "Excluir";
     bApagarS.onclick = function () {
-      if (confirm("Deseja realmente excluir o repertorio '" + nomeSet + "'?")) {
+      confirmarAcao("Excluir Repertório", "Deseja realmente excluir o repertório '" + nomeSet + "'?", function () {
         delete sets[nomeSet]; delete setlistsAbertos[nomeSet];
         gravarSetlists(sets); desenharListaSetlists();
-      }
+      });
     };
+
     var acS = document.createElement("div"); acS.style.display = "flex"; acS.style.gap = "4px";
     acS.appendChild(bAddM); acS.appendChild(bTocar); acS.appendChild(bApagarS); topoS.appendChild(acS); bloco.appendChild(topoS);
     // Só desenha a lista de músicas se este Setlist estiver expandido
@@ -470,12 +566,13 @@ function desenharListaSetlists() {
           // Item 5: Confirmação ao remover música do Setlist
           var bRem = document.createElement("button"); bRem.type = "button"; bRem.className = "vermelho"; bRem.textContent = "Remover";
           bRem.onclick = function () {
-            if (confirm("Deseja realmente remover '" + item.nome + "' deste setlist?")) {
+            confirmarAcao("Remover Música", "Deseja realmente remover '" + item.nome + "' deste setlist?", function () {
               sets[nomeSet].splice(i, 1);
               gravarSetlists(sets);
               desenharListaSetlists();
-            }
+            });
           };
+
           row.appendChild(bRem); bloco.appendChild(row);
         });
       }
@@ -599,24 +696,28 @@ function navPasta(url) {
           var bRen = document.createElement("button"); bRen.type = "button"; bRen.className = "laranja"; bRen.textContent = "✏️";
           bRen.onclick = function (ev) {
             ev.stopPropagation();
-            var novoNome = prompt("Novo nome para o arquivo:", f.name);
-            if (!novoNome || novoNome === f.name) return;
-            var urlAntiga = f.nativeURL;
-            f.moveTo(dir, novoNome, function (novoEntry) {
-              sincronizarRenomeacaoNosSetlists(urlAntiga, novoNome, novoEntry.nativeURL);
-              navPasta(url);
-            }, function () { alert("Nao foi possivel renomear."); });
+            pedirTexto("Renomear Arquivo", f.name, function (novoNome) {
+              if (novoNome === f.name) return;
+              var urlAntiga = f.nativeURL;
+              f.moveTo(dir, novoNome, function (novoEntry) {
+                sincronizarRenomeacaoNosSetlists(urlAntiga, novoNome, novoEntry.nativeURL);
+                navPasta(url);
+              }, function () { mostrarAvisoFeito("Não foi possível renomear este arquivo."); });
+            });
           };
+
           var bDel = document.createElement("button"); bDel.type = "button"; bDel.className = "vermelho"; bDel.textContent = "Excluir";
           bDel.onclick = function (ev) {
             ev.stopPropagation();
-            if (!confirm("Deseja realmente excluir o arquivo '" + f.name + "'?")) return;
-            var urlExcluida = f.nativeURL;
-            f.remove(function () {
-              sincronizarExclusaoNosSetlists(urlExcluida);
-              navPasta(url);
-            }, function () { alert("Nao foi possivel excluir."); });
+            confirmarAcao("Excluir Arquivo", "Deseja realmente excluir permanentemente o arquivo '" + f.name + "'?", function () {
+              var urlExcluida = f.nativeURL;
+              f.remove(function () {
+                sincronizarExclusaoNosSetlists(urlExcluida);
+                navPasta(url);
+              }, function () { mostrarAvisoFeito("Não foi possível excluir este arquivo."); });
+            });
           };
+
           acoes.appendChild(bSet); acoes.appendChild(bRen); acoes.appendChild(bDel);
           d.appendChild(sp); d.appendChild(acoes);
           listaArqs.appendChild(d);
