@@ -207,6 +207,9 @@ document.getElementById("btnNovoTxt").onclick = function () {
   ajustarAlt();
 };
 
+var btnNovaB = document.getElementById("btnNovaCifraBarra");
+if (btnNovaB) btnNovaB.onclick = function () { document.getElementById("btnNovoTxt").onclick(); };
+
 document.getElementById("btnEditarTxt").onclick = function () {
   pararRolar(); editorTxt.value = txtBruto; leitorTxt.style.display = "none"; editorTxt.style.display = "block"; bRol.style.display = "none";
   document.getElementById("btnEditarTxt").style.display = "none"; document.getElementById("btnSalvarTxt").style.display = "inline-block"; ajustarAlt();
