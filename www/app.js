@@ -15,7 +15,7 @@ var timerRolar = null, trocando = false, acum = 0, hist = [];
 var setlistAtiva = null, idxSetlist = 0, timerBpm = null, setlistsAbertos = {};
 
 // Item 3: Modal elegante "Atenção, feito!" em vez do alert padrão do navegador
-function mostrarAvisoFeito(mensagem) {
+function mostrarAvisoFeito(mensagem, tituloCustom) {
   var ant = document.getElementById("modalFeito");
   if (ant && ant.parentNode) ant.parentNode.removeChild(ant);
 
@@ -35,7 +35,7 @@ function mostrarAvisoFeito(mensagem) {
 
   var tit = document.createElement("div");
   tit.style.fontWeight = "bold"; tit.style.fontSize = "16px"; tit.style.color = "#d87d2a";
-  tit.style.marginBottom = "8px"; tit.textContent = "Atenção, feito!";
+  tit.style.marginBottom = "8px"; tit.textContent = tituloCustom || "Atenção, feito!";
 
   var msg = document.createElement("div");
   msg.style.fontSize = "13px"; msg.style.marginBottom = "14px"; msg.style.whiteSpace = "pre-line";
@@ -167,7 +167,7 @@ function limparTelaGeral(manterSetlistAtiva) {
   if (bRol) bRol.style.display = "none";
   if (aviso) aviso.style.display = "none";
   modo = ""; pdfDoc = null; nomeArq = ""; urlArqAtual = "";
-  document.getElementById("titulo").textContent = "Acustica";
+  document.getElementById("titulo").textContent = "Acústica";
 }
 
 function ajustarAlt() {
@@ -312,7 +312,7 @@ document.getElementById("btnEditarTxt").onclick = function () {
 
 document.getElementById("btnSalvarTxt").onclick = function () {
   var nome = document.getElementById("nomeTxt").value.trim();
-  if (!nome) { alert("Digite o nome da musica."); return; }
+  if (!nome) { mostrarAvisoFeito("Digite o nome da música antes de salvar.", "Atenção!"); return; }
   if (!nome.toLowerCase().endsWith(".txt")) nome += ".txt";
   document.getElementById("nomeTxt").value = nome; document.getElementById("titulo").textContent = nome; nomeArq = nome;
   txtBruto = editorTxt.value; pintarAcordes();
@@ -321,11 +321,11 @@ document.getElementById("btnSalvarTxt").onclick = function () {
 
   if (window.resolveLocalFileSystemURL && window.cordova && cordova.file) {
     window.resolveLocalFileSystemURL(cordova.file.externalRootDirectory, function (root) {
-      root.getDirectory("CifrasAcustica", { create: true }, function (dir) {
+      root.getDirectory("CifrasAcústica", { create: true }, function (dir) {
         dir.getFile(nome, { create: true }, function (fe) {
           urlArqAtual = fe.nativeURL;
           fe.createWriter(function (w) {
-            w.onwriteend = function () { mostrarAvisoFeito("Cifra salva com sucesso em:\nCifrasAcustica / " + nome); };
+            w.onwriteend = function () { mostrarAvisoFeito("Cifra salva com sucesso em:\nCifrasAcústica / " + nome); };
             w.write(new Blob([txtBruto], { type: "text/plain;charset=utf-8" }));
           });
         });
@@ -469,7 +469,10 @@ function adicionarAoSetlist(nomeArqAdd, urlAdd) {
 }
 
 document.getElementById("btnAddSetAtual").onclick = function () {
-  if (!nomeArq || !urlArqAtual) { alert("Salve a cifra primeiro antes de adicionar ao Setlist."); return; }
+  if (!nomeArq || !urlArqAtual) {
+    mostrarAvisoFeito("Salve a cifra primeiro antes de adicionar ao Setlist.", "Atenção!");
+    return;
+  }
   adicionarAoSetlist(nomeArq, urlArqAtual);
 };
 
@@ -501,7 +504,7 @@ function desenharListaSetlists() {
     bAddM.onclick = function () {
       setlistsAbertos[nomeSet] = true;
       if (!window.resolveLocalFileSystemURL || !window.cordova || !cordova.file) return;
-      var pastaBusca = cordova.file.externalRootDirectory + "CifrasAcustica/";
+      var pastaBusca = cordova.file.externalRootDirectory + "CifrasAcústica/";
       try { if (localStorage.getItem("ultima_pasta_pdf")) pastaBusca = localStorage.getItem("ultima_pasta_pdf"); } catch (e) { }
       window.resolveLocalFileSystemURL(pastaBusca, function (dir) {
         dir.createReader().readEntries(function (entries) {
@@ -607,7 +610,7 @@ function verUnidades() {
   if (btnF) btnF.onclick = function () { document.getElementById("btnHome").onclick(); };
 
   var raizInterna = (window.cordova && cordova.file && cordova.file.externalRootDirectory) ? cordova.file.externalRootDirectory : "file:///storage/emulated/0/";
-  adicionarBotaoUnidade("🎸 Minhas Cifras (CifrasAcustica)", raizInterna + "CifrasAcustica/");
+  adicionarBotaoUnidade("🎸 Minhas Cifras (CifrasAcústica)", raizInterna + "CifrasAcústica/");
   adicionarBotaoUnidade("📱 Memoria Interna", raizInterna);
 
   ["file:///storage/extSdCard/", "file:///storage/sdcard1/", "file:///mnt/extSdCard/", "file:///mnt/external_sd/"].forEach(function (u) { addUnid("💾 Cartao SD", u); });
@@ -830,7 +833,7 @@ document.getElementById("btnExportarBkp").onclick = function () {
   var pacote = { data: new Date().toISOString(), config: {}, cifras: {} };
   try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); pacote.config[k] = localStorage.getItem(k); } } catch (e) { }
   window.resolveLocalFileSystemURL(cordova.file.externalRootDirectory, function (root) {
-    root.getDirectory("CifrasAcustica", { create: true }, function (dirCifras) {
+    root.getDirectory("CifrasAcústica", { create: true }, function (dirCifras) {
       dirCifras.createReader().readEntries(function (entries) {
         var txts = entries.filter(function (e) { return e.isFile && e.name.toLowerCase().endsWith(".txt"); });
         var pendentes = txts.length;
@@ -869,7 +872,7 @@ function restaurarDeJson(conteudoJson) {
     var nomes = Object.keys(pacote.cifras);
     if (!window.resolveLocalFileSystemURL || !window.cordova || !cordova.file || nomes.length === 0) { mostrarAvisoFeito("Configuracoes restauradas!"); return; }
     window.resolveLocalFileSystemURL(cordova.file.externalRootDirectory, function (root) {
-      root.getDirectory("CifrasAcustica", { create: true }, function (dirCifras) {
+      root.getDirectory("CifrasAcústica", { create: true }, function (dirCifras) {
         var pendentes = nomes.length;
         nomes.forEach(function (nome) {
           dirCifras.getFile(nome, { create: true }, function (fe) {
