@@ -58,21 +58,13 @@ jobs:
           KEYSTORE_SENHA: ${{ secrets.KEYSTORE_SENHA }}
           KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
         run: |
-          echo "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > release.keystore
-          cat <<EOF > build.json
-          {
-            "android": {
-              "release": {
-                "keystore": "$GITHUB_WORKSPACE/release.keystore",
-                "storePassword": "$KEYSTORE_SENHA",
-                "alias": "$KEYSTORE_ALIAS",
-                "password": "$KEYSTORE_SENHA",
-                "keystoreType": "",
-                "packageType": "apk"
-              }
-            }
-          }
-          EOF
+          python3 -c '
+          import os, base64, json
+          raw = "".join(os.environ["KEYSTORE_BASE64"].split())
+          open("release.keystore", "wb").write(base64.b64decode(raw))
+          cfg = {"android": {"release": {"keystore": os.path.abspath("release.keystore"), "storePassword": os.environ["KEYSTORE_SENHA"].strip(), "alias": os.environ["KEYSTORE_ALIAS"].strip(), "password": os.environ["KEYSTORE_SENHA"].strip(), "keystoreType": "", "packageType": "apk"}}}
+          open("build.json", "w").write(json.dumps(cfg))
+          '
           npm install -g cordova@11
           rm -rf platforms plugins package.json
           cordova platform add android@10.1.2 --no-telemetry
