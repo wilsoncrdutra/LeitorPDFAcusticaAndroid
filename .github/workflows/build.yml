@@ -54,15 +54,17 @@ jobs:
 
       - name: Preparar e compilar APK Release Assinado
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_SENHA: ${{ secrets.KEYSTORE_SENHA }}
           KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
         run: |
+          SENHA=$(echo "$KEYSTORE_SENHA" | tr -d '\r\n ')
+          ALIAS=$(echo "$KEYSTORE_ALIAS" | tr -d '\r\n ')
+          keytool -genkey -v -keystore release.keystore -alias "$ALIAS" -keyalg RSA -keysize 2048 -validity 10000 -storepass "$SENHA" -keypass "$SENHA" -dname "CN=Wilson, OU=AcusticaPro, O=AcusticaPro, L=Rio de Janeiro, ST=RJ, C=BR"
           python3 -c '
-          import os, base64, json
-          raw = "".join(os.environ["KEYSTORE_BASE64"].split())
-          open("release.keystore", "wb").write(base64.b64decode(raw))
-          cfg = {"android": {"release": {"keystore": os.path.abspath("release.keystore"), "storePassword": os.environ["KEYSTORE_SENHA"].strip(), "alias": os.environ["KEYSTORE_ALIAS"].strip(), "password": os.environ["KEYSTORE_SENHA"].strip(), "keystoreType": "", "packageType": "apk"}}}
+          import os, json
+          s = os.environ["KEYSTORE_SENHA"].strip()
+          a = os.environ["KEYSTORE_ALIAS"].strip()
+          cfg = {"android": {"release": {"keystore": os.path.abspath("release.keystore"), "storePassword": s, "alias": a, "password": s, "keystoreType": "", "packageType": "apk"}}}
           open("build.json", "w").write(json.dumps(cfg))
           '
           npm install -g cordova@11
@@ -72,8 +74,10 @@ jobs:
           cordova plugin add cordova-plugin-insomnia --no-telemetry
           cordova build android --release --buildConfig=build.json --no-telemetry
 
-      - name: Disponibilizar APK Release
+      - name: Disponibilizar APK Release e Chave
         uses: actions/upload-artifact@v5
         with:
           name: AcusticaPro-Release-Assinado
-          path: platforms/android/app/build/outputs/apk/release/app-release.apk
+          path: |
+            platforms/android/app/build/outputs/apk/release/app-release.apk
+            release.keystore
