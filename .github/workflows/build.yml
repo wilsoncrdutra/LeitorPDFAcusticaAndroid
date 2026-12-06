@@ -52,14 +52,13 @@ jobs:
           img.save("res/icon.png")
           '
 
-      - name: Preparar e compilar APK Release Assinado
+            - name: Preparar e compilar APK Release Assinado
         env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_SENHA: ${{ secrets.KEYSTORE_SENHA }}
           KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
         run: |
-          SENHA=$(echo "$KEYSTORE_SENHA" | tr -d '\r\n ')
-          ALIAS=$(echo "$KEYSTORE_ALIAS" | tr -d '\r\n ')
-          keytool -genkey -v -keystore release.keystore -alias "$ALIAS" -keyalg RSA -keysize 2048 -validity 10000 -storepass "$SENHA" -keypass "$SENHA" -dname "CN=Wilson, OU=AcusticaPro, O=AcusticaPro, L=Rio de Janeiro, ST=RJ, C=BR"
+          echo "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > release.keystore
           python3 -c '
           import os, json
           s = os.environ["KEYSTORE_SENHA"].strip()
