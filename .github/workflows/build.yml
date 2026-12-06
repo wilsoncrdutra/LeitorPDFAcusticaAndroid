@@ -52,7 +52,7 @@ jobs:
           img.save("res/icon.png")
           '
 
-            - name: Preparar e compilar APK Release Assinado
+      - name: Preparar e compilar APK Release Assinado
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_SENHA: ${{ secrets.KEYSTORE_SENHA }}
@@ -73,10 +73,8 @@ jobs:
           cordova plugin add cordova-plugin-insomnia --no-telemetry
           cordova build android --release --buildConfig=build.json --no-telemetry
 
-      - name: Disponibilizar APK Release e Chave
+      - name: Disponibilizar APK Release
         uses: actions/upload-artifact@v5
         with:
           name: AcusticaPro-Release-Assinado
-          path: |
-            platforms/android/app/build/outputs/apk/release/app-release.apk
-            release.keystore
+          path: platforms/android/app/build/outputs/apk/release/app-release.apk
