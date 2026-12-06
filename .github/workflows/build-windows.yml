@@ -1,0 +1,50 @@
+name: Gerar App Windows (Desktop)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-win:
+    runs-on: windows-latest
+    steps:
+      - name: Baixar codigo
+        uses: actions/checkout@v5
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Gerar icone de violao (Madeira e Ambar)
+        run: |
+          pip install pillow
+          mkdir res -Force
+          python -c '
+          from PIL import Image, ImageDraw
+          img = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+          d = ImageDraw.Draw(img)
+          d.rounded_rectangle((16, 16, 496, 496), radius=110, fill="#3e2723", outline="#ffb300", width=16)
+          d.ellipse((136, 240, 376, 455), fill="#d87d2a", outline="#ffe082", width=8)
+          d.ellipse((166, 155, 346, 305), fill="#d87d2a", outline="#ffe082", width=8)
+          d.rectangle((238, 52, 274, 240), fill="#5d4037", outline="#ffe082", width=4)
+          d.rounded_rectangle((226, 32, 286, 78), radius=10, fill="#3e2723", outline="#ffb300", width=4)
+          d.ellipse((216, 232, 296, 312), fill="#26140e", outline="#ffb300", width=6)
+          d.rectangle((212, 362, 300, 382), fill="#26140e", outline="#ffb300", width=3)
+          for x in range(244, 270, 5):
+              d.line(((x, 60), (x, 368)), fill="#fff8e1", width=2)
+          img.save("res/icon.png")
+          img.save("res/icon.ico", format="ICO", sizes=[(256, 256), (128, 128), (64, 64), (32, 32)])
+          '
+
+      - name: Empacotar Executavel Windows (.exe)
+        run: |
+          npm init -y
+          npm pkg set name="acustica-pro" version="1.0.0" main="electron-main.js" description="Acustica Pro Desktop" author="Wilson"
+          npm install --save-dev electron@28 electron-packager@17
+          npx electron-packager . "AcusticaPro" --platform=win32 --arch=x64 --icon=res/icon.ico --out=dist-win --overwrite --ignore="^/(platforms|plugins|\.github)"
+
+      - name: Disponibilizar App Windows
+        uses: actions/upload-artifact@v5
+        with:
+          name: AcusticaPro-Windows-x64
+          path: dist-win/AcusticaPro-win32-x64
