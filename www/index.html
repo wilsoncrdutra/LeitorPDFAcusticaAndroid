@@ -376,6 +376,24 @@
         </div>
     </div>
 
+    <!-- Painel de Configurações -->
+    <div id="painelConfig" class="box" style="display:none; text-align:left;">
+        <div class="cab-exp">
+            <strong>⚙️ Configurações de Pastas</strong>
+            <button type="button" class="azul" id="btnFecharConfig">X</button>
+        </div>
+        <div style="margin-bottom:8px;">
+            <label style="font-size:12px; font-weight:bold; display:block;">📂 Repositório Principal de Cifras:</label>
+            <input type="text" id="cfgPastaCifras" placeholder="Ex: CifrasAcustica" style="width:100%;">
+        </div>
+        <div style="margin-bottom:10px;">
+            <label style="font-size:12px; font-weight:bold; display:block;">💾 Pasta Onde Salvar Backup:</label>
+            <input type="text" id="cfgPastaBackup" placeholder="Ex: Download" style="width:100%;">
+        </div>
+        <button type="button" class="verde" id="btnSalvarConfig" style="width:100%;">💾 Salvar Configurações</button>
+    </div>
+
+
     <div id="barraPdf" class="box">
         <div class="linha">
             <button type="button" class="azul" id="ant">◀ Ant.</button>
@@ -419,6 +437,13 @@
         </div>
         <div id="linhaArtista" class="linha" style="display:none; margin-top:4px;">
             <input type="text" id="artistaTxt" placeholder="Artista / Pasta (opcional)" style="width:160px;">
+            <div id="linhaLocSub" class="linha" style="display:none; margin-top:4px;">
+                <input type="text" id="artistaTxt" placeholder="Artista / Pasta (opcional)" style="width:155px;">
+                <input type="text" id="inpLocTxt" placeholder="Localizar (ex: G7M)" style="width:110px;">
+                <input type="text" id="inpSubTxt" placeholder="Substituir (ex: G7+)" style="width:115px;">
+                <button type="button" class="laranja" id="btnSubTxt" title="Substituir todas as ocorrências na cifra">🔁
+                    Substituir</button>
+            </div>
             <input type="text" id="inpLocTxt" placeholder="Localizar (ex: G7M)" style="width:110px;">
             <input type="text" id="inpSubTxt" placeholder="Substituir (ex: G7+)" style="width:115px;">
             <button type="button" class="laranja" id="btnSubTxt" title="Substituir todas as ocorrências na cifra">🔁
@@ -448,7 +473,7 @@
         <textarea id="editorTxt" spellcheck="false"></textarea>
     </div>
 
-    <script src="app.js?v=12"></script>
+    <script src="app.js?v=13"></script>
 
 </body>
 
