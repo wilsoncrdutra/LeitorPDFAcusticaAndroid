@@ -327,6 +327,10 @@
             <button type="button" id="btnBkpMenu">💾</button>
             <button type="button" id="btnAbrir">☁️</button>
             <button type="button" id="btnNoite">🌙</button>
+            <button type="button" class="azul" id="btnBkpMenu" title="Backup e Restauração">💾</button>
+            <button type="button" class="azul" id="btnConfigMenu" title="Configurações de Pastas">⚙️</button>
+            <button type="button" class="azul" id="btnAbrir" title="Abrir arquivo externo (Drive / Sistema)">☁️</button>
+            <button type="button" class="azul" id="btnNoite" title="Alternar Modo Dia / Modo Noite">🌙</button>
         </div>
     </div>
 
@@ -413,6 +417,14 @@
                 <option value="#ffd600">Amarelo</option>
             </select>
         </div>
+        <div id="linhaArtista" class="linha" style="display:none; margin-top:4px;">
+            <input type="text" id="artistaTxt" placeholder="Artista / Pasta (opcional)" style="width:160px;">
+            <input type="text" id="inpLocTxt" placeholder="Localizar (ex: G7M)" style="width:110px;">
+            <input type="text" id="inpSubTxt" placeholder="Substituir (ex: G7+)" style="width:115px;">
+            <button type="button" class="laranja" id="btnSubTxt" title="Substituir todas as ocorrências na cifra">🔁
+                Substituir</button>
+        </div>
+
     </div>
 
     <!-- Barra Unificada de Rolagem + Metrônomo BPM -->
@@ -436,7 +448,7 @@
         <textarea id="editorTxt" spellcheck="false"></textarea>
     </div>
 
-    <script src="app.js?v=11"></script>
+    <script src="app.js?v=12"></script>
 
 </body>
 

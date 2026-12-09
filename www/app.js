@@ -247,27 +247,36 @@ function moverNota(nota, semi) {
 }
 
 function transporAcorde(ac, semi) {
-  var partes = ac.split("/"), res = [];
-  for (var i = 0; i < partes.length; i++) {
-    var p = partes[i]; if (!p) continue;
-    var nota = p.charAt(0), resto = p.slice(1);
-    if (resto.charAt(0) === "#" || resto.charAt(0) === "b") { nota += resto.charAt(0); resto = resto.slice(1); }
-    res.push(moverNota(nota, semi) + resto);
+  // Separa o baixo apenas se for uma nota musical (ex: D/F#, C/G), mantendo tensões como D7/9 ou D7/9- intactas
+  var mBaixo = ac.match(/^(.*)\/([A-G][#b]?)$/);
+  var corpo = mBaixo ? mBaixo[1] : ac;
+  var baixo = mBaixo ? mBaixo[2] : null;
+
+  var nota = corpo.charAt(0), resto = corpo.slice(1);
+  if (resto.charAt(0) === "#" || resto.charAt(0) === "b") {
+    nota += resto.charAt(0);
+    resto = resto.slice(1);
   }
-  return res.join("/");
+  var novoCorpo = moverNota(nota, semi) + resto;
+  if (baixo) {
+    return novoCorpo + "/" + moverNota(baixo, semi);
+  }
+  return novoCorpo;
 }
+
+var RX_ACORDE_STR = "([A-G][#b]?(?:m|maj|min|dim|aug|sus|add|M)?[0-9]*(?:\\/[0-9]+[+\\-]?)?[+°º\\-]?(?:\\([#b0-9,+\\-\\/]+\\))?(?:\\/[A-G][#b]?)?)";
+var RX_TOKEN_EXATO = new RegExp("^" + RX_ACORDE_STR + "$");
 
 function transporTexto(semi) {
   deslocTom += semi;
   document.getElementById("infoTom").textContent = (deslocTom > 0 ? "+" + deslocTom : deslocTom);
-  var rxToken = /^([A-G][#b]?(?:m|maj|min|dim|aug|sus|add)?[0-9]*[+°º\-]?(?:\([#b0-9,+\-]+\))?(?:\/[A-G][#b]?)?)$/;
   txtBruto = txtBruto.split("\n").map(function (linha) {
     if (/^\s*tom\s*:/i.test(linha)) return linha.replace(/([A-G][#b]?m?)/, function (m) { return transporAcorde(m, semi); });
     var tk = linha.trim().split(/\s+/), ac = 0;
-    tk.forEach(function (t) { if (rxToken.test(t)) ac++; });
+    tk.forEach(function (t) { if (RX_TOKEN_EXATO.test(t)) ac++; });
     if (tk.length === 0 || ac < Math.ceil(tk.length * 0.5)) return linha;
     return linha.replace(/(\S+)(\s*)/g, function (_, token, espacos) {
-      if (!rxToken.test(token)) return token + espacos;
+      if (!RX_TOKEN_EXATO.test(token)) return token + espacos;
       var novoAc = transporAcorde(token, semi), diff = novoAc.length - token.length;
       if (diff > 0 && espacos.length > 1) espacos = espacos.slice(0, Math.max(1, espacos.length - diff));
       else if (diff < 0 && espacos.length > 0) espacos += Array(Math.abs(diff) + 1).join(" ");
@@ -281,16 +290,19 @@ document.getElementById("tomMenos").onclick = function () { if (modo === "txt") 
 
 function pintarAcordes() {
   var cor = document.getElementById("corAcorde").value;
-  var rx = /\b([A-G][#b]?(?:m|maj|min|dim|aug|sus|add)?[0-9]*[+°º\-]?(?:\([#b0-9,+\-]+\))?(?:\/[A-G][#b]?)?)(?=\s|$)/g;
   leitorTxt.innerHTML = txtBruto.split("\n").map(function (l) {
     var esc = l.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     var tk = l.trim().split(/\s+/), ac = 0;
-    tk.forEach(function (t) { if (/^[A-G][#b]?(m|maj|min|dim|aug|sus|add)?[0-9]*[+°º\-]?(\([#b0-9,+\-]+\))?(\/[A-G][#b]?)?$/.test(t)) ac++; });
-    return (tk.length > 0 && ac >= Math.ceil(tk.length * 0.5)) ? esc.replace(rx, "<b style='color:" + cor + ";'>$1</b>") : esc;
+    tk.forEach(function (t) { if (RX_TOKEN_EXATO.test(t)) ac++; });
+    if (tk.length === 0 || ac < Math.ceil(tk.length * 0.5)) return esc;
+    // Colore token por token preservando espaços exatos — nunca falha em acordes repetidos como D7+ ... D7+
+    return esc.replace(/(\S+)/g, function (tok) {
+      return RX_TOKEN_EXATO.test(tok) ? "<b style='color:" + cor + ";'>" + tok + "</b>" : tok;
+    });
   }).join("\n");
-
-
 }
+
+
 document.getElementById("corAcorde").onchange = function () { try { localStorage.setItem("cor_c", this.value); } catch (e) { } pintarAcordes(); };
 try { if (localStorage.getItem("cor_c")) document.getElementById("corAcorde").value = localStorage.getItem("cor_c"); } catch (e) { }
 document.getElementById("btnNovoTxt").onclick = function () {
@@ -311,6 +323,21 @@ document.getElementById("btnEditarTxt").onclick = function () {
   pararRolar(); editorTxt.value = txtBruto; leitorTxt.style.display = "none"; editorTxt.style.display = "block"; bRol.style.display = "none";
   document.getElementById("btnEditarTxt").style.display = "none"; document.getElementById("btnSalvarTxt").style.display = "inline-block"; ajustarAlt();
 };
+
+var btnSubT = document.getElementById("btnSubTxt");
+if (btnSubT) {
+  btnSubT.onclick = function () {
+    var loc = document.getElementById("inpLocTxt").value;
+    var sub = document.getElementById("inpSubTxt").value;
+    if (!loc) { mostrarAvisoFeito("Digite o texto ou acorde que deseja localizar.", "Atenção!"); return; }
+    var partes = editorTxt.value.split(loc);
+    var qtd = partes.length - 1;
+    if (qtd === 0) { mostrarAvisoFeito("Nenhuma ocorrência de '" + loc + "' foi encontrada.", "Atenção!"); return; }
+    editorTxt.value = partes.join(sub);
+    mostrarAvisoFeito("Substituídas " + qtd + " ocorrência(s) de '" + loc + "' por '" + sub + "'.");
+  };
+}
+
 
 document.getElementById("btnSalvarTxt").onclick = function () {
   var nome = document.getElementById("nomeTxt").value.trim();
