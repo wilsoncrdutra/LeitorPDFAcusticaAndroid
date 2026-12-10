@@ -14,8 +14,43 @@ var pdfDoc = null, pag = 1, escala = 1.5, angulo = 0, nomeArq = "", urlArqAtual 
 var timerRolar = null, trocando = false, acum = 0, hist = [];
 var setlistAtiva = null, idxSetlist = 0, timerBpm = null, setlistsAbertos = {};
 var painelConfig = document.getElementById("painelConfig");
+
+var painelConfig = document.getElementById("painelConfig");
 function getPastaCifras() { try { return (localStorage.getItem("cfg_pasta_cifras") || "CifrasAcustica").trim() || "CifrasAcustica"; } catch (e) { return "CifrasAcustica"; } }
 function getPastaBackup() { try { return (localStorage.getItem("cfg_pasta_backup") || "Download").trim() || "Download"; } catch (e) { return "Download"; } }
+
+// Abre ou cria qualquer pasta configurada (seja caminho completo no Windows/Android ou subpasta da raiz)
+function resolverPastaConfigurada(caminhoOuNome, cbOk, cbErro) {
+  if (!window.resolveLocalFileSystemURL || !window.cordova || !cordova.file) {
+    if (cbErro) cbErro(); return;
+  }
+  var val = (caminhoOuNome || "").trim();
+  // Caminho completo do Windows (ex: C:\AcusticaPro\Backup) ou URL (winfs:// ou file:///)
+  if (/^[a-zA-Z]:[\\/]/.test(val)) {
+    var urlWin = "winfs://" + encodeURIComponent(val.replace(/[\\/]+$/, "") + "\\");
+    window.resolveLocalFileSystemURL(urlWin, cbOk, function () {
+      // Se a pasta ainda não existir no Windows, cria a partir do pai
+      var limpo = val.replace(/[\\/]+$/, "");
+      var idxBarra = Math.max(limpo.lastIndexOf("\\"), limpo.lastIndexOf("/"));
+      if (idxBarra > 2) {
+        var pai = limpo.slice(0, idxBarra) + "\\";
+        var sub = limpo.slice(idxBarra + 1);
+        window.resolveLocalFileSystemURL("winfs://" + encodeURIComponent(pai), function (dirPai) {
+          dirPai.getDirectory(sub, { create: true }, cbOk, cbErro || function () { });
+        }, cbErro || function () { });
+      } else if (cbErro) cbErro();
+    });
+    return;
+  }
+  if (val.startsWith("winfs://") || val.startsWith("file:///")) {
+    window.resolveLocalFileSystemURL(val, cbOk, cbErro || function () { });
+    return;
+  }
+  // Nome de pasta dentro da raiz padrão (Documentos no PC ou Memória Interna no Android)
+  window.resolveLocalFileSystemURL(cordova.file.externalRootDirectory, function (root) {
+    root.getDirectory(val.replace(/^[/\\]+|[/\\]+$/g, ""), { create: true }, cbOk, cbErro || function () { });
+  }, cbErro || function () { });
+}
 
 
 // Item 3: Modal elegante "Atenção, feito!" em vez do alert padrão do navegador
@@ -307,6 +342,191 @@ function pintarAcordes() {
   }).join("\n");
 }
 
+// Dicionário base + transposição automática no braço do violão (6 cordas: E A D G B e)
+var SHAPES_BASE = {
+  "C": [[-1, 3, 2, 0, 1, 0], [-1, 3, 5, 5, 5, 3]],
+  "Cm": [[-1, 3, 5, 5, 4, 3], [-1, 3, 1, 0, 1, 3]],
+  "C7": [[-1, 3, 2, 3, 1, 0], [-1, 3, 5, 3, 5, 3]],
+  "C7+": [[-1, 3, 2, 0, 0, 0], [-1, 3, 5, 4, 5, 3]],
+  "Cm7": [[-1, 3, 5, 3, 4, 3], [-1, 3, 1, 3, 1, 3]],
+  "D": [[-1, -1, 0, 2, 3, 2], [-1, 5, 7, 7, 7, 5]],
+  "Dm": [[-1, -1, 0, 2, 3, 1], [-1, 5, 7, 7, 6, 5]],
+  "D7": [[-1, -1, 0, 2, 1, 2], [-1, 5, 7, 5, 7, 5]],
+  "D7+": [[-1, -1, 0, 2, 2, 2], [-1, 5, 7, 6, 7, 5]],
+  "Dm7": [[-1, -1, 0, 2, 1, 1], [-1, 5, 7, 5, 6, 5]],
+  "D7/9": [[-1, 5, 4, 5, 5, -1]],
+  "E": [[0, 2, 2, 1, 0, 0], [0, 7, 9, 9, 9, 7]],
+  "Em": [[0, 2, 2, 0, 0, 0], [0, 7, 9, 9, 8, 7]],
+  "E7": [[0, 2, 0, 1, 0, 0], [0, 7, 9, 7, 9, 7]],
+  "E7+": [[0, 2, 1, 1, 0, 0], [0, 7, 9, 8, 9, 7]],
+  "Em7": [[0, 2, 0, 0, 0, 0], [0, 7, 9, 7, 8, 7]],
+  "F": [[1, 3, 3, 2, 1, 1]],
+  "Fm": [[1, 3, 3, 1, 1, 1]],
+  "F7": [[1, 3, 1, 2, 1, 1]],
+  "F7+": [[-1, -1, 3, 2, 1, 0], [1, 3, 2, 2, 1, 1]],
+  "Fm7": [[1, 3, 1, 1, 1, 1]],
+  "G": [[3, 2, 0, 0, 0, 3], [3, 5, 5, 4, 3, 3]],
+  "Gm": [[3, 5, 5, 3, 3, 3]],
+  "G7": [[3, 2, 0, 0, 0, 1], [3, 5, 3, 4, 3, 3]],
+  "G7+": [[3, 2, 0, 0, 0, 2], [3, 5, 4, 4, 3, 3]],
+  "Gm7": [[3, 5, 3, 3, 3, 3]],
+  "A": [[-1, 0, 2, 2, 2, 0], [5, 7, 7, 6, 5, 5]],
+  "Am": [[-1, 0, 2, 2, 1, 0], [5, 7, 7, 5, 5, 5]],
+  "A7": [[-1, 0, 2, 0, 2, 0], [5, 7, 5, 6, 5, 5]],
+  "A7+": [[-1, 0, 2, 1, 2, 0], [5, 7, 6, 6, 5, 5]],
+  "Am7": [[-1, 0, 2, 0, 1, 0], [5, 7, 5, 5, 5, 5]],
+  "B": [[-1, 2, 4, 4, 4, 2], [7, 9, 9, 8, 7, 7]],
+  "Bm": [[-1, 2, 4, 4, 3, 2], [7, 9, 9, 7, 7, 7]],
+  "B7": [[-1, 2, 1, 2, 0, 2], [7, 9, 7, 8, 7, 7]],
+  "B7+": [[-1, 2, 4, 3, 4, 2]],
+  "Bm7": [[-1, 2, 4, 2, 3, 2], [7, 9, 7, 7, 7, 7]]
+};
+
+function obterDiagramsAcorde(acordeTxt) {
+  var base = acordeTxt.split("/")[0].replace(/[()]/g, "");
+  var m = base.match(/^([A-G][#b]?)(.*)$/);
+  if (!m) return null;
+  var notaAlvo = m[1], suf = m[2];
+  if (suf === "maj7" || suf === "7M") suf = "7+";
+  if (suf === "min") suf = "m";
+  if (suf === "min7") suf = "m7";
+  var semiAlvo = MAPA_N[notaAlvo];
+  if (semiAlvo === undefined) return null;
+
+  // Tenta encontrar formato direto ou transpor a partir de C, D, E, F, G, A ou B
+  var raizesRef = ["C", "D", "E", "F", "G", "A", "B"];
+  var resultados = [];
+  raizesRef.forEach(function (r) {
+    var chave = r + suf;
+    if (!SHAPES_BASE[chave]) return;
+    var diff = (semiAlvo - MAPA_N[r] + 12) % 12;
+    SHAPES_BASE[chave].forEach(function (frets) {
+      if (diff === 0) {
+        resultados.push(frets.slice());
+      } else {
+        // Sobe todas as cordas tocadas em 'diff' casas (pestana móvel)
+        var movido = frets.map(function (f) { return f < 0 ? -1 : f + diff; });
+        resultados.push(movido);
+      }
+    });
+  });
+  return resultados.length > 0 ? resultados : null;
+}
+
+function desenharSvgBraco(frets) {
+  var validos = frets.filter(function (f) { return f > 0; });
+  var minF = validos.length ? Math.min.apply(null, validos) : 1;
+  var maxF = validos.length ? Math.max.apply(null, validos) : 4;
+  var inicio = (maxF <= 4) ? 1 : minF;
+  var numCasas = 5;
+
+  var svg = '<svg width="190" height="210" viewBox="0 0 190 210" xmlns="http://w3.org">';
+  svg += '<rect x="30" y="25" width="130" height="165" rx="4" fill="#3e2723" stroke="#ffb300" stroke-width="2"/>';
+  if (inicio === 1) {
+    svg += '<line x1="30" y1="27" x2="160" y2="27" stroke="#ffe082" stroke-width="6"/>';
+  } else {
+    svg += '<text x="14" y="48" fill="#d87d2a" font-size="13" font-weight="bold">' + inicio + 'ª</text>';
+  }
+  for (var c = 1; c <= numCasas; c++) {
+    var y = 25 + c * 33;
+    svg += '<line x1="30" y1="' + y + '" x2="160" y2="' + y + '" stroke="#bcaaa4" stroke-width="1.5"/>';
+  }
+  for (var s = 0; s < 6; s++) {
+    var x = 35 + s * 24;
+    svg += '<line x1="' + x + '" y1="25" x2="' + x + '" y2="190" stroke="#fff8e1" stroke-width="' + (2.2 - s * 0.2) + '"/>';
+    var f = frets[s];
+    if (f < 0) {
+      svg += '<text x="' + (x - 4) + '" y="18" fill="#c62828" font-size="13" font-weight="bold">X</text>';
+    } else if (f === 0) {
+      svg += '<circle cx="' + x + '" cy="14" r="5" fill="none" stroke="#2e7d32" stroke-width="2"/>';
+    } else {
+      var rel = f - inicio;
+      if (rel >= 0 && rel < numCasas) {
+        var cy = 25 + rel * 33 + 16.5;
+        svg += '<circle cx="' + x + '" cy="' + cy + '" r="9" fill="#ffb300" stroke="#26140e" stroke-width="1.5"/>';
+        svg += '<text x="' + (x - 3.5) + '" y="' + (cy + 4) + '" fill="#26140e" font-size="11" font-weight="bold">' + f + '</text>';
+      }
+    }
+  }
+  svg += '</svg>';
+  return svg;
+}
+
+function mostrarDiagramaAcorde(acordeTxt) {
+  var ant = document.getElementById("modalAcorde");
+  if (ant && ant.parentNode) ant.parentNode.removeChild(ant);
+
+  var lista = obterDiagramsAcorde(acordeTxt);
+  var idxPos = 0;
+
+  var fundo = document.createElement("div");
+  fundo.id = "modalAcorde";
+  fundo.style.position = "fixed"; fundo.style.top = "0"; fundo.style.left = "0";
+  fundo.style.width = "100%"; fundo.style.height = "100%";
+  fundo.style.background = "rgba(0,0,0,0.65)"; fundo.style.zIndex = "99999";
+  fundo.style.display = "flex"; fundo.style.alignItems = "center"; fundo.style.justifyContent = "center"; fundo.style.padding = "16px";
+  fundo.onclick = function (ev) { if (ev.target === fundo && fundo.parentNode) fundo.parentNode.removeChild(fundo); };
+
+  var box = document.createElement("div");
+  box.style.background = document.body.classList.contains("noite") ? "#1f1916" : "#fdfbf7";
+  box.style.color = document.body.classList.contains("noite") ? "#f3e9dc" : "#2c1e16";
+  box.style.border = "2px solid #ffb300"; box.style.borderRadius = "10px";
+  box.style.padding = "14px"; box.style.width = "100%"; box.style.maxWidth = "270px";
+  box.style.textAlign = "center"; box.style.boxShadow = "0 4px 14px rgba(0,0,0,0.45)";
+
+  var tit = document.createElement("div");
+  tit.style.fontWeight = "bold"; tit.style.fontSize = "18px"; tit.style.color = "#d87d2a";
+  tit.style.marginBottom = "6px"; tit.textContent = "🎸 Acorde: " + acordeTxt;
+  box.appendChild(tit);
+
+  var areaSvg = document.createElement("div");
+  box.appendChild(areaSvg);
+
+  var navPos = document.createElement("div");
+  navPos.style.display = "flex"; navPos.style.justifyContent = "center"; navPos.style.alignItems = "center";
+  navPos.style.gap = "8px"; navPos.style.marginTop = "6px";
+
+  function atualizarDesenho() {
+    if (!lista) {
+      areaSvg.innerHTML = "<p style='font-size:13px; padding:16px 0;'>Diagrama não mapeado para este acorde composto.<br>Use a tônica <b>" + acordeTxt.charAt(0) + "</b> como referência.</p>";
+      navPos.style.display = "none";
+      return;
+    }
+    areaSvg.innerHTML = desenharSvgBraco(lista[idxPos]);
+    if (lista.length > 1) {
+      navPos.style.display = "flex";
+      lblPos.textContent = "Posição " + (idxPos + 1) + "/" + lista.length;
+    } else {
+      navPos.style.display = "none";
+    }
+  }
+
+  var bAntP = document.createElement("button"); bAntP.type = "button"; bAntP.className = "azul"; bAntP.textContent = "◀";
+  bAntP.onclick = function () { if (lista) { idxPos = (idxPos - 1 + lista.length) % lista.length; atualizarDesenho(); } };
+  var lblPos = document.createElement("span"); lblPos.style.fontSize = "12px"; lblPos.style.fontWeight = "bold";
+  var bProxP = document.createElement("button"); bProxP.type = "button"; bProxP.className = "azul"; bProxP.textContent = "▶";
+  bProxP.onclick = function () { if (lista) { idxPos = (idxPos + 1) % lista.length; atualizarDesenho(); } };
+  navPos.appendChild(bAntP); navPos.appendChild(lblPos); navPos.appendChild(bProxP);
+  box.appendChild(navPos);
+
+  var bFecharAc = document.createElement("button");
+  bFecharAc.type = "button"; bFecharAc.className = "verde"; bFecharAc.style.width = "100%"; bFecharAc.style.marginTop = "10px";
+  bFecharAc.textContent = "Fechar";
+  bFecharAc.onclick = function () { if (fundo.parentNode) fundo.parentNode.removeChild(fundo); };
+  box.appendChild(bFecharAc);
+
+  fundo.appendChild(box);
+  document.body.appendChild(fundo);
+  atualizarDesenho();
+}
+
+// Abre o diagrama ao clicar/tocar em qualquer acorde colorido dentro do leitor de cifra
+leitorTxt.addEventListener("click", function (ev) {
+  if (ev.target && ev.target.tagName === "B") {
+    mostrarDiagramaAcorde(ev.target.textContent.trim());
+  }
+}, false);
+
 
 document.getElementById("corAcorde").onchange = function () { try { localStorage.setItem("cor_c", this.value); } catch (e) { } pintarAcordes(); };
 try { if (localStorage.getItem("cor_c")) document.getElementById("corAcorde").value = localStorage.getItem("cor_c"); } catch (e) { }
@@ -326,9 +546,18 @@ var btnNovaB = document.getElementById("btnNovaCifraBarra");
 if (btnNovaB) btnNovaB.onclick = function () { document.getElementById("btnNovoTxt").onclick(); };
 
 document.getElementById("btnEditarTxt").onclick = function () {
-  pararRolar(); editorTxt.value = txtBruto; leitorTxt.style.display = "none"; editorTxt.style.display = "block"; bRol.style.display = "none";
-  document.getElementById("btnEditarTxt").style.display = "none"; document.getElementById("btnSalvarTxt").style.display = "inline-block"; ajustarAlt();
+  pararRolar();
+  editorTxt.value = txtBruto;
+  leitorTxt.style.display = "none";
+  editorTxt.style.display = "block";
+  bRol.style.display = "none";
+  var lLoc = document.getElementById("linhaLocSub");
+  if (lLoc) lLoc.style.display = "flex";
+  document.getElementById("btnEditarTxt").style.display = "none";
+  document.getElementById("btnSalvarTxt").style.display = "inline-block";
+  ajustarAlt();
 };
+
 
 var btnSubT = document.getElementById("btnSubTxt");
 if (btnSubT) {
@@ -341,6 +570,46 @@ if (btnSubT) {
     if (qtd === 0) { mostrarAvisoFeito("Nenhuma ocorrência de '" + loc + "' foi encontrada.", "Atenção!"); return; }
     editorTxt.value = partes.join(sub);
     mostrarAvisoFeito("Substituídas " + qtd + " ocorrência(s) de '" + loc + "' por '" + sub + "'.");
+  };
+}
+
+function abrirVideoYoutube() {
+  if (navigator.onLine === false) {
+    mostrarAvisoFeito("Sem conexão com a internet no momento.\nConecte-se ao Wi-Fi para ver o vídeo.", "Offline");
+    return;
+  }
+  var bruto = (document.getElementById("nomeTxt") && document.getElementById("nomeTxt").value.trim()) || nomeArq || "";
+  var limpo = bruto.replace(/\.(txt|pdf)$/i, "").trim();
+  if (!limpo) {
+    mostrarAvisoFeito("Abra ou digite o nome de uma música primeiro.", "Atenção!");
+    return;
+  }
+  var art = (document.getElementById("artistaTxt") ? document.getElementById("artistaTxt").value.trim() : "");
+  var consulta = encodeURIComponent((art ? art + " " : "") + limpo + " violao cifra");
+  window.open("https://youtube.com" + consulta, "_blank");
+}
+
+var bVidTxt = document.getElementById("btnVideoTxt");
+if (bVidTxt) bVidTxt.onclick = abrirVideoYoutube;
+var bVidPdf = document.getElementById("btnVideoPdf");
+if (bVidPdf) bVidPdf.onclick = abrirVideoYoutube;
+
+var bBuscaWeb = document.getElementById("btnBuscarCifraWeb");
+if (bBuscaWeb) {
+  bBuscaWeb.onclick = function () {
+    if (navigator.onLine === false) {
+      mostrarAvisoFeito("Sem conexão com a internet no momento.\nConecte-se ao Wi-Fi para buscar cifras.", "Offline");
+      return;
+    }
+    var bruto = document.getElementById("nomeTxt").value.trim();
+    var limpo = bruto.replace(/\.txt$/i, "").trim();
+    if (!limpo) {
+      mostrarAvisoFeito("Digite o nome da música na caixa acima antes de buscar.", "Atenção!");
+      return;
+    }
+    var art = (document.getElementById("artistaTxt") ? document.getElementById("artistaTxt").value.trim() : "");
+    var q = encodeURIComponent((art ? art + " " : "") + limpo + " cifra");
+    window.open("https://cifraclub.com.br" + q, "_blank");
   };
 }
 
@@ -358,7 +627,7 @@ document.getElementById("btnSalvarTxt").onclick = function () {
 
   if (window.resolveLocalFileSystemURL && window.cordova && cordova.file) {
     var repoBase = getPastaCifras();
-    window.resolveLocalFileSystemURL(cordova.file.externalRootDirectory, function (root) {
+    resolverPastaConfigurada(getPastaCifras(), function (dirRepo) {
       root.getDirectory(repoBase, { create: true }, function (dirRepo) {
         function gravarNaPastaFinal(dirDestino, caminhoExibir) {
           dirDestino.getFile(nome, { create: true }, function (fe) {
@@ -541,49 +810,45 @@ document.getElementById("btnAddSetAtual").onclick = function () {
 
 // Coleta arquivos .txt e .pdf da pasta principal e das subpastas de Artistas
 function listarMusicasRepositorio(cb) {
-  if (!window.resolveLocalFileSystemURL || !window.cordova || !cordova.file) { cb([]); return; }
-  var repoBase = getPastaCifras();
-  window.resolveLocalFileSystemURL(cordova.file.externalRootDirectory, function (root) {
-    root.getDirectory(repoBase, { create: true }, function (dirRepo) {
-      dirRepo.createReader().readEntries(function (entries) {
-        var encontradas = [], subpastas = [];
-        entries.forEach(function (e) {
-          if (e.name.charAt(0) === ".") return;
-          var low = e.name.toLowerCase();
-          if (e.isFile && (low.endsWith(".txt") || low.endsWith(".pdf"))) {
-            encontradas.push({ nome: e.name, rotulo: e.name, url: e.nativeURL });
-          } else if (e.isDirectory) {
-            subpastas.push(e);
-          }
-        });
-        if (subpastas.length === 0) {
-          encontradas.sort(function (a, b) { return a.rotulo.localeCompare(b.rotulo); });
-          cb(encontradas);
-          return;
+  resolverPastaConfigurada(getPastaCifras(), function (dirRepo) {
+    dirRepo.createReader().readEntries(function (entries) {
+      var encontradas = [], subpastas = [];
+      entries.forEach(function (e) {
+        if (e.name.charAt(0) === ".") return;
+        var low = e.name.toLowerCase();
+        if (e.isFile && (low.endsWith(".txt") || low.endsWith(".pdf"))) {
+          encontradas.push({ nome: e.name, rotulo: e.name, url: e.nativeURL });
+        } else if (e.isDirectory) {
+          subpastas.push(e);
         }
-        var pendentes = subpastas.length;
-        subpastas.forEach(function (sub) {
-          sub.createReader().readEntries(function (subEntries) {
-            subEntries.forEach(function (se) {
-              var low = se.name.toLowerCase();
-              if (se.isFile && (low.endsWith(".txt") || low.endsWith(".pdf"))) {
-                encontradas.push({ nome: se.name, rotulo: sub.name + " / " + se.name, url: se.nativeURL });
-              }
-            });
-            pendentes--;
-            if (pendentes === 0) {
-              encontradas.sort(function (a, b) { return a.rotulo.localeCompare(b.rotulo); });
-              cb(encontradas);
-            }
-          }, function () {
-            pendentes--;
-            if (pendentes === 0) {
-              encontradas.sort(function (a, b) { return a.rotulo.localeCompare(b.rotulo); });
-              cb(encontradas);
+      });
+      if (subpastas.length === 0) {
+        encontradas.sort(function (a, b) { return a.rotulo.localeCompare(b.rotulo); });
+        cb(encontradas);
+        return;
+      }
+      var pendentes = subpastas.length;
+      subpastas.forEach(function (sub) {
+        sub.createReader().readEntries(function (subEntries) {
+          subEntries.forEach(function (se) {
+            var low = se.name.toLowerCase();
+            if (se.isFile && (low.endsWith(".txt") || low.endsWith(".pdf"))) {
+              encontradas.push({ nome: se.name, rotulo: sub.name + " / " + se.name, url: se.nativeURL });
             }
           });
+          pendentes--;
+          if (pendentes === 0) {
+            encontradas.sort(function (a, b) { return a.rotulo.localeCompare(b.rotulo); });
+            cb(encontradas);
+          }
+        }, function () {
+          pendentes--;
+          if (pendentes === 0) {
+            encontradas.sort(function (a, b) { return a.rotulo.localeCompare(b.rotulo); });
+            cb(encontradas);
+          }
         });
-      }, function () { cb([]); });
+      });
     }, function () { cb([]); });
   }, function () { cb([]); });
 }
@@ -783,8 +1048,30 @@ function abrirItemSetlist(idx) {
   barraSetAtivo.style.display = "flex";
   document.getElementById("infoSetAtivo").textContent = setlistAtiva.nome + " (" + (idx + 1) + "/" + setlistAtiva.itens.length + ")";
   ajustarAlt();
-  window.resolveLocalFileSystemURL(item.url, function (fe) { abrirFE(fe); }, function () { alert("Arquivo nao encontrado: " + item.nome); });
+  window.resolveLocalFileSystemURL(item.url, function (fe) { abrirFE(fe); }, function () {
+    // Fallback automático: se a URL veio de outro aparelho, busca a música pelo nome no repositório local
+    listarMusicasRepositorio(function (todas) {
+      var achada = null;
+      for (var i = 0; i < todas.length; i++) {
+        if (todas[i].nome.toLowerCase() === item.nome.toLowerCase()) { achada = todas[i]; break; }
+      }
+      if (achada) {
+        item.url = achada.url;
+        var sets = lerSetlists();
+        if (sets[setlistAtiva.nome] && sets[setlistAtiva.nome][idx]) {
+          sets[setlistAtiva.nome][idx].url = achada.url;
+          gravarSetlists(sets);
+        }
+        window.resolveLocalFileSystemURL(achada.url, function (fe2) { abrirFE(fe2); }, function () {
+          mostrarAvisoFeito("Arquivo não encontrado: " + item.nome, "Atenção!");
+        });
+      } else {
+        mostrarAvisoFeito("Arquivo não encontrado no repositório local:\n" + item.nome, "Atenção!");
+      }
+    });
+  });
 }
+
 document.getElementById("btnSetAnt").onclick = function () { if (setlistAtiva && idxSetlist > 0) abrirItemSetlist(idxSetlist - 1); };
 document.getElementById("btnSetProx").onclick = function () { if (setlistAtiva && idxSetlist < setlistAtiva.itens.length - 1) abrirItemSetlist(idxSetlist + 1); };
 document.getElementById("btnSairSet").onclick = function () { document.getElementById("btnHome").onclick(); };
@@ -861,6 +1148,18 @@ function navPasta(url) {
       b3.onclick = function () { document.getElementById("btnHome").onclick(); };
       var inf = document.createElement("div"); inf.className = "url-txt"; inf.textContent = decodeURIComponent(url.replace("file://", ""));
       cab.appendChild(b1); cab.appendChild(b2); cab.appendChild(b3); cab.appendChild(inf);
+      var bNovaP = document.createElement("button"); bNovaP.type = "button"; bNovaP.className = "verde"; bNovaP.textContent = "📁 Nova Pasta";
+      bNovaP.onclick = function () {
+        pedirTexto("Nome da Nova Pasta (Artista):", "", function (nomeNovaPasta) {
+          var limpo = nomeNovaPasta.replace(/[/\\:*?"<>|]/g, "").trim();
+          if (!limpo) return;
+          dir.getDirectory(limpo, { create: true }, function () {
+            navPasta(url);
+          }, function () { mostrarAvisoFeito("Não foi possível criar a pasta.", "Atenção!"); });
+        });
+      };
+      cab.appendChild(bNovaP);
+
       var inpBusca = document.createElement("input");
       inpBusca.type = "text"; inpBusca.placeholder = "🔍 Buscar musica nesta pasta...";
       inpBusca.style.width = "100%"; inpBusca.style.marginTop = "6px";
@@ -939,6 +1238,7 @@ seletor.onchange = function () {
   if (nomeArq.toLowerCase().endsWith(".txt")) { r.onload = function (e) { abrirTxt(nomeArq, e.target.result); }; r.readAsText(arq, "UTF-8"); }
   else { r.onload = function (e) { abrirPdf(new Uint8Array(e.target.result)); }; r.readAsArrayBuffer(arq); }
 };
+
 function abrirTxt(nome, txt) {
   modo = "txt"; txtBruto = txt; deslocTom = 0; document.getElementById("infoTom").textContent = "0";
   aviso.style.display = "none"; caixa.style.display = "none"; bPdf.style.display = "none";
@@ -948,6 +1248,7 @@ function abrirTxt(nome, txt) {
   document.getElementById("btnEditarTxt").style.display = "inline-block"; document.getElementById("btnSalvarTxt").style.display = "none";
   areaTxt.scrollTop = 0; ajustarAlt();
 }
+
 function abrirPdf(dados) {
   if (typeof pdfjsLib === "undefined") { aviso.textContent = "ERRO: pdf.js ausente."; return; }
   pdfjsLib.getDocument(dados).promise.then(function (pdf) {
@@ -961,6 +1262,7 @@ function abrirPdf(dados) {
     });
   }).catch(function (err) { aviso.textContent = "Erro PDF: " + err.message; });
 }
+
 function desenhar(n, cb) {
   if (!pdfDoc) return;
   pdfDoc.getPage(n).then(function (p) {
@@ -997,6 +1299,7 @@ document.getElementById("btnRolar").onclick = function () {
     }
   }, 50);
 };
+
 function pararRolar() { if (timerRolar) { clearInterval(timerRolar); timerRolar = null; } document.body.classList.remove("tela-cheia"); ajustarAlt(); }
 var ultT = 0;
 function chkDbl() { var a = new Date().getTime(); if (a - ultT < 350 && document.body.classList.contains("tela-cheia")) pararRolar(); ultT = a; }
@@ -1037,11 +1340,65 @@ if (btnCfgM) {
 var btnFecCfg = document.getElementById("btnFecharConfig");
 if (btnFecCfg) btnFecCfg.onclick = function () { document.getElementById("btnHome").onclick(); };
 
+function abrirSeletorPastaConfig(idInputDestino) {
+  // No Windows Desktop abre a janela nativa de seleção de pastas do Windows
+  if (window.escolherPastaWindows) {
+    var escolhida = window.escolherPastaWindows();
+    if (escolhida) document.getElementById(idInputDestino).value = escolhida;
+    return;
+  }
+  // No Android abre um modal listando as pastas da Memória Interna e Cartão SD
+  if (!window.resolveLocalFileSystemURL || !window.cordova || !cordova.file) return;
+  window.resolveLocalFileSystemURL(cordova.file.externalRootDirectory, function (root) {
+    root.createReader().readEntries(function (entries) {
+      var pastas = entries.filter(function (e) { return e.isDirectory && e.name.charAt(0) !== "."; });
+      pastas.sort(function (a, b) { return a.name.localeCompare(b.name); });
+      var fundo = document.createElement("div");
+      fundo.style.position = "fixed"; fundo.style.top = "0"; fundo.style.left = "0";
+      fundo.style.width = "100%"; fundo.style.height = "100%";
+      fundo.style.background = "rgba(0,0,0,0.65)"; fundo.style.zIndex = "99999";
+      fundo.style.display = "flex"; fundo.style.alignItems = "center"; fundo.style.justifyContent = "center"; fundo.style.padding = "16px";
+
+      var box = document.createElement("div");
+      box.style.background = document.body.classList.contains("noite") ? "#1f1916" : "#fdfbf7";
+      box.style.color = document.body.classList.contains("noite") ? "#f3e9dc" : "#2c1e16";
+      box.style.border = "2px solid #ffb300"; box.style.borderRadius = "10px";
+      box.style.padding = "14px"; box.style.width = "100%"; box.style.maxWidth = "340px";
+      box.style.maxHeight = "75%"; box.style.overflowY = "auto"; box.style.textAlign = "left";
+
+      box.innerHTML = "<div style='font-weight:bold; color:#d87d2a; margin-bottom:8px;'>Selecione uma pasta:</div>";
+      pastas.forEach(function (p) {
+        var btnP = document.createElement("button");
+        btnP.type = "button"; btnP.className = "azul";
+        btnP.style.display = "block"; btnP.style.width = "100%"; btnP.style.textAlign = "left"; btnP.style.marginBottom = "6px";
+        btnP.textContent = "📁 " + p.name;
+        btnP.onclick = function () {
+          document.getElementById(idInputDestino).value = p.name;
+          if (fundo.parentNode) fundo.parentNode.removeChild(fundo);
+        };
+        box.appendChild(btnP);
+      });
+      var btnC = document.createElement("button");
+      btnC.type = "button"; btnC.className = "vermelho"; btnC.style.width = "100%"; btnC.textContent = "Cancelar";
+      btnC.onclick = function () { if (fundo.parentNode) fundo.parentNode.removeChild(fundo); };
+      box.appendChild(btnC);
+      fundo.appendChild(box); document.body.appendChild(fundo);
+    });
+  });
+}
+
+var btnEscCif = document.getElementById("btnEscPastaCifras");
+if (btnEscCif) btnEscCif.onclick = function () { abrirSeletorPastaConfig("cfgPastaCifras"); };
+
+var btnEscBkp = document.getElementById("btnEscPastaBackup");
+if (btnEscBkp) btnEscBkp.onclick = function () { abrirSeletorPastaConfig("cfgPastaBackup"); };
+
+
 var btnSalCfg = document.getElementById("btnSalvarConfig");
 if (btnSalCfg) {
   btnSalCfg.onclick = function () {
-    var pCif = document.getElementById("cfgPastaCifras").value.trim().replace(/^[/\\]+|[/\\]+$/g, "") || "CifrasAcustica";
-    var pBkp = document.getElementById("cfgPastaBackup").value.trim().replace(/^[/\\]+|[/\\]+$/g, "") || "Download";
+    var pCif = document.getElementById("cfgPastaCifras").value.trim() || "CifrasAcustica";
+    var pBkp = document.getElementById("cfgPastaBackup").value.trim() || "Download";
     try {
       localStorage.setItem("cfg_pasta_cifras", pCif);
       localStorage.setItem("cfg_pasta_backup", pBkp);
@@ -1054,9 +1411,15 @@ if (btnSalCfg) {
 document.getElementById("btnExportarBkp").onclick = function () {
   if (!window.resolveLocalFileSystemURL || !window.cordova || !cordova.file) { mostrarAvisoFeito("Disponível apenas no aplicativo.", "Atenção!"); return; }
   var pacote = { data: new Date().toISOString(), config: {}, cifras: {} };
-  try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); pacote.config[k] = localStorage.getItem(k); } } catch (e) { }
+  try {
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      // Não exporta caminhos específicos deste aparelho (Windows/Android)
+      if (k === "ultima_pasta_pdf" || k === "cfg_pasta_cifras" || k === "cfg_pasta_backup") continue;
+      pacote.config[k] = localStorage.getItem(k);
+    }
+  } catch (e) { }
 
-  // Item 10: Adiciona a data atual ao nome do arquivo de backup
   var hj = new Date();
   var strData = hj.getFullYear() + "-" + String(hj.getMonth() + 1).padStart(2, "0") + "-" + String(hj.getDate()).padStart(2, "0");
   var nomeArqBkp = "Backup_AcusticaPro_" + strData + ".json";
@@ -1067,17 +1430,17 @@ document.getElementById("btnExportarBkp").onclick = function () {
     var pendentes = txts.length;
 
     function gravarBkp() {
-      window.resolveLocalFileSystemURL(cordova.file.externalRootDirectory, function (root) {
-        root.getDirectory(pastaDestinoBkp, { create: true }, function (dirBkp) {
-          dirBkp.getFile(nomeArqBkp, { create: true }, function (fe) {
-            fe.createWriter(function (w) {
-              w.onwriteend = function () {
-                mostrarAvisoFeito("Backup salvo em:\n" + pastaDestinoBkp + " / " + nomeArqBkp + "\n(" + Object.keys(pacote.cifras).length + " cifras incluídas)");
-              };
-              w.write(new Blob([JSON.stringify(pacote, null, 2)], { type: "application/json;charset=utf-8" }));
-            });
+      resolverPastaConfigurada(pastaDestinoBkp, function (dirBkp) {
+        dirBkp.getFile(nomeArqBkp, { create: true }, function (fe) {
+          fe.createWriter(function (w) {
+            w.onwriteend = function () {
+              mostrarAvisoFeito("Backup salvo com sucesso em:\n" + pastaDestinoBkp + " / " + nomeArqBkp + "\n(" + Object.keys(pacote.cifras).length + " cifras incluídas)");
+            };
+            w.write(new Blob([JSON.stringify(pacote, null, 2)], { type: "application/json;charset=utf-8" }));
           });
         });
+      }, function () {
+        mostrarAvisoFeito("Não foi possível acessar ou criar a pasta de backup:\n" + pastaDestinoBkp, "Erro no Backup");
       });
     }
 
@@ -1113,63 +1476,62 @@ function restaurarDeJson(conteudoJson) {
     if (!pacote || !pacote.cifras) { mostrarAvisoFeito("Arquivo de backup inválido.", "Atenção!"); return; }
     if (pacote.config) {
       Object.keys(pacote.config).forEach(function (k) {
-        // Item 11: Não sobrescreve ultima_pasta_pdf com caminho inválido de outro aparelho
-        if (k === "ultima_pasta_pdf") return;
+        if (k === "ultima_pasta_pdf" || k === "cfg_pasta_cifras" || k === "cfg_pasta_backup") return;
         try { localStorage.setItem(k, pacote.config[k]); } catch (e) { }
       });
     }
     var chavesCifras = Object.keys(pacote.cifras);
-    if (!window.resolveLocalFileSystemURL || !window.cordova || !cordova.file || chavesCifras.length === 0) {
-      mostrarAvisoFeito("Configurações restauradas!");
-      return;
-    }
-    var repoBase = getPastaCifras();
-    window.resolveLocalFileSystemURL(cordova.file.externalRootDirectory, function (root) {
-      root.getDirectory(repoBase, { create: true }, function (dirRepo) {
-        // Ajusta ultima_pasta_pdf para o repositório válido deste aparelho
-        try { localStorage.setItem("ultima_pasta_pdf", dirRepo.nativeURL); } catch (e) { }
+    resolverPastaConfigurada(getPastaCifras(), function (dirRepo) {
+      try { localStorage.setItem("ultima_pasta_pdf", dirRepo.nativeURL); } catch (e) { }
 
-        var pendentes = chavesCifras.length;
-        var mapaNovasUrls = {};
-
-        function finalizarRestauracao() {
-          // Item 11: Atualiza os caminhos (urls) dos Setlists restaurados para apontarem para este aparelho
+      function atualizarSetlistsComRepositorioLocal() {
+        listarMusicasRepositorio(function (musicasLocais) {
+          var mapaPorNome = {};
+          musicasLocais.forEach(function (ml) { mapaPorNome[ml.nome.toLowerCase()] = ml.url; });
           var sets = lerSetlists();
           Object.keys(sets).forEach(function (nSet) {
             sets[nSet].forEach(function (item) {
-              if (mapaNovasUrls[item.nome]) item.url = mapaNovasUrls[item.nome];
+              var urlLocal = mapaPorNome[(item.nome || "").toLowerCase()];
+              if (urlLocal) item.url = urlLocal;
             });
           });
           gravarSetlists(sets);
           if (painelBkp) painelBkp.style.display = "none";
-          mostrarAvisoFeito("Restauração concluída!\n(" + chavesCifras.length + " cifras restauradas em " + repoBase + ")");
+          mostrarAvisoFeito("Restauração concluída!\n(" + chavesCifras.length + " cifras restauradas em " + getPastaCifras() + ")");
+        });
+      }
+
+      if (chavesCifras.length === 0) {
+        atualizarSetlistsComRepositorioLocal();
+        return;
+      }
+
+      var pendentes = chavesCifras.length;
+      chavesCifras.forEach(function (chave) {
+        var partes = chave.split(" / ");
+        var subPasta = partes.length > 1 ? partes[0] : "";
+        var nomeArqCifra = partes.length > 1 ? partes[1] : partes[0];
+
+        function gravarCifraRestaurada(dirAlvo) {
+          dirAlvo.getFile(nomeArqCifra, { create: true }, function (fe) {
+            fe.createWriter(function (w) {
+              w.onwriteend = function () {
+                pendentes--;
+                if (pendentes === 0) atualizarSetlistsComRepositorioLocal();
+              };
+              w.write(new Blob([pacote.cifras[chave]], { type: "text/plain;charset=utf-8" }));
+            });
+          });
         }
 
-        chavesCifras.forEach(function (chave) {
-          var partes = chave.split(" / ");
-          var subPasta = partes.length > 1 ? partes[0] : "";
-          var nomeArqCifra = partes.length > 1 ? partes[1] : partes[0];
-
-          function gravarCifraRestaurada(dirAlvo) {
-            dirAlvo.getFile(nomeArqCifra, { create: true }, function (fe) {
-              mapaNovasUrls[nomeArqCifra] = fe.nativeURL;
-              fe.createWriter(function (w) {
-                w.onwriteend = function () {
-                  pendentes--;
-                  if (pendentes === 0) finalizarRestauracao();
-                };
-                w.write(new Blob([pacote.cifras[chave]], { type: "text/plain;charset=utf-8" }));
-              });
-            });
-          }
-
-          if (subPasta) {
-            dirRepo.getDirectory(subPasta, { create: true }, function (dirSub) { gravarCifraRestaurada(dirSub); });
-          } else {
-            gravarCifraRestaurada(dirRepo);
-          }
-        });
+        if (subPasta) {
+          dirRepo.getDirectory(subPasta, { create: true }, function (dirSub) { gravarCifraRestaurada(dirSub); });
+        } else {
+          gravarCifraRestaurada(dirRepo);
+        }
       });
+    }, function () {
+      mostrarAvisoFeito("Não foi possível acessar o repositório local.", "Erro na Restauração");
     });
   } catch (err) { mostrarAvisoFeito("Erro no backup: " + err.message, "Atenção!"); }
 }

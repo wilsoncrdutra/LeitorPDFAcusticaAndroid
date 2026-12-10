@@ -320,17 +320,18 @@
         <span id="titulo"
             style="font-weight:bold; font-size:12px; max-width:95px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Acústica
             Pro</span>
-        <div>
-            <button type="button" id="btnLocais">📂 Pastas</button>
-            <button type="button" id="btnSetlist">📋 Setlist</button>
-            <button type="button" id="btnNovoTxt">➕ Cifra</button>
-            <button type="button" id="btnBkpMenu">💾</button>
-            <button type="button" id="btnAbrir">☁️</button>
-            <button type="button" id="btnNoite">🌙</button>
+        <div id="topoApp" class="box">
+            <button type="button" class="azul" id="btnHome" title="Tela Inicial">🏠 Inicio</button>
+            <button type="button" class="laranja" id="btnLocais" title="Explorar Pastas e Cifras">📂 Pastas</button>
+            <button type="button" class="verde" id="btnSetlist" title="Gerenciar Repertórios / Setlists">📋
+                Setlist</button>
+            <button type="button" class="azul" id="btnNovoTxt" title="Criar Nova Cifra">➕ Cifra</button>
             <button type="button" class="azul" id="btnBkpMenu" title="Backup e Restauração">💾</button>
-            <button type="button" class="azul" id="btnConfigMenu" title="Configurações de Pastas">⚙️</button>
+            <button type="button" class="azul" id="btnConfigMenu"
+                title="Configurações de Repositório e Backup">⚙️</button>
             <button type="button" class="azul" id="btnAbrir" title="Abrir arquivo externo (Drive / Sistema)">☁️</button>
             <button type="button" class="azul" id="btnNoite" title="Alternar Modo Dia / Modo Noite">🌙</button>
+            <span id="titulo">Acustica</span>
         </div>
     </div>
 
@@ -370,7 +371,8 @@
     <div id="painelBkp" class="box">
         <div style="font-weight:bold; margin-bottom:6px;">Backup & Restauracao (Cifras, Setlists e Ajustes)</div>
         <div class="linha">
-            <button type="button" class="verde" id="btnExportarBkp">📤 Salvar Backup em Download</button>
+            <button type="button" class="verde" id="btnExportarBkp" style="width:100%; margin-bottom:8px;">📤 Salvar
+                Backup</button>
             <button type="button" class="laranja" id="btnImportarBkp">📥 Restaurar Backup (.json)</button>
             <button type="button" class="azul" id="btnFecharBkp">X</button>
         </div>
@@ -383,15 +385,24 @@
             <button type="button" class="azul" id="btnFecharConfig">X</button>
         </div>
         <div style="margin-bottom:8px;">
-            <label style="font-size:12px; font-weight:bold; display:block;">📂 Repositório Principal de Cifras:</label>
-            <input type="text" id="cfgPastaCifras" placeholder="Ex: CifrasAcustica" style="width:100%;">
+            <label style="font-size:12px; font-weight:bold; display:block; margin-bottom:3px;">📂 Repositório Principal
+                de Cifras:</label>
+            <div style="display:flex; gap:6px;">
+                <input type="text" id="cfgPastaCifras" placeholder="Ex: CifrasAcustica" style="flex:1;">
+                <button type="button" class="laranja" id="btnEscPastaCifras">📁 Escolher</button>
+            </div>
         </div>
         <div style="margin-bottom:10px;">
-            <label style="font-size:12px; font-weight:bold; display:block;">💾 Pasta Onde Salvar Backup:</label>
-            <input type="text" id="cfgPastaBackup" placeholder="Ex: Download" style="width:100%;">
+            <label style="font-size:12px; font-weight:bold; display:block; margin-bottom:3px;">💾 Pasta Onde Salvar
+                Backup:</label>
+            <div style="display:flex; gap:6px;">
+                <input type="text" id="cfgPastaBackup" placeholder="Ex: Download" style="flex:1;">
+                <button type="button" class="laranja" id="btnEscPastaBackup">📁 Escolher</button>
+            </div>
         </div>
         <button type="button" class="verde" id="btnSalvarConfig" style="width:100%;">💾 Salvar Configurações</button>
     </div>
+
 
 
     <div id="barraPdf" class="box">
@@ -408,6 +419,8 @@
             <button type="button" class="azul" id="zMais">Zoom +</button>
             <button type="button" class="azul" id="ajustar">Ajustar</button>
             <button type="button" class="azul" id="girar">Girar</button>
+            <button type="button" class="vermelho" id="btnVideoPdf"
+                title="Buscar vídeo da música no YouTube (requer internet)">🎬 Vídeo</button>
         </div>
     </div>
 
@@ -418,6 +431,8 @@
             <button type="button" class="verde" id="btnSalvarTxt" style="display:none;">💾 Salvar</button>
             <button type="button" class="azul" id="btnAddSetAtual">➕ Setlist</button>
             <button type="button" class="azul" id="btnNovaCifraBarra">➕ Nova</button>
+            <button type="button" class="vermelho" id="btnVideoTxt"
+                title="Buscar vídeo da música no YouTube (requer internet)">🎬 Vídeo</button>
         </div>
         <div class="linha">
             <button type="button" class="azul" id="tomMenos">Tom -</button>
@@ -443,6 +458,8 @@
                 <input type="text" id="inpSubTxt" placeholder="Substituir (ex: G7+)" style="width:115px;">
                 <button type="button" class="laranja" id="btnSubTxt" title="Substituir todas as ocorrências na cifra">🔁
                     Substituir</button>
+                <button type="button" class="azul" id="btnBuscarCifraWeb"
+                    title="Buscar cifra na internet pelo nome da música">🔍 Buscar Cifra</button>
             </div>
             <input type="text" id="inpLocTxt" placeholder="Localizar (ex: G7M)" style="width:110px;">
             <input type="text" id="inpSubTxt" placeholder="Substituir (ex: G7+)" style="width:115px;">
@@ -473,7 +490,7 @@
         <textarea id="editorTxt" spellcheck="false"></textarea>
     </div>
 
-    <script src="app.js?v=14"></script>
+    <script src="app.js?v=15"></script>
 
 </body>
 
