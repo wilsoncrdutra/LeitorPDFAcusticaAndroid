@@ -433,8 +433,10 @@ function desenharSvgBraco(frets) {
 function mostrarDiagramaAcorde(acordeTxt) {
   var ant = document.getElementById("modalAcorde");
   if (ant && ant.parentNode) ant.parentNode.removeChild(ant);
+
   var lista = obterDiagramsAcorde(acordeTxt);
   var idxPos = 0;
+
   var fundo = document.createElement("div");
   fundo.id = "modalAcorde";
   fundo.style.position = "fixed"; fundo.style.top = "0"; fundo.style.left = "0";
@@ -442,46 +444,61 @@ function mostrarDiagramaAcorde(acordeTxt) {
   fundo.style.background = "rgba(0,0,0,0.65)"; fundo.style.zIndex = "99999";
   fundo.style.display = "flex"; fundo.style.alignItems = "center"; fundo.style.justifyContent = "center"; fundo.style.padding = "16px";
   fundo.onclick = function (ev) { if (ev.target === fundo && fundo.parentNode) fundo.parentNode.removeChild(fundo); };
+
   var box = document.createElement("div");
   box.style.background = document.body.classList.contains("noite") ? "#1f1916" : "#fdfbf7";
   box.style.color = document.body.classList.contains("noite") ? "#f3e9dc" : "#2c1e16";
   box.style.border = "2px solid #ffb300"; box.style.borderRadius = "10px";
   box.style.padding = "14px"; box.style.width = "100%"; box.style.maxWidth = "270px";
   box.style.textAlign = "center"; box.style.boxShadow = "0 4px 14px rgba(0,0,0,0.45)";
+
   var tit = document.createElement("div");
   tit.style.fontWeight = "bold"; tit.style.fontSize = "18px"; tit.style.color = "#d87d2a";
   tit.style.marginBottom = "6px"; tit.textContent = "🎸 Acorde: " + acordeTxt;
   box.appendChild(tit);
+
   var areaSvg = document.createElement("div");
   box.appendChild(areaSvg);
+
   var navPos = document.createElement("div");
   navPos.style.display = "flex"; navPos.style.justifyContent = "center"; navPos.style.alignItems = "center";
   navPos.style.gap = "8px"; navPos.style.marginTop = "6px";
-  var bNovaP = document.createElement("button");
-  bNovaP.type = "button";
-  bNovaP.className = "verde";
-  bNovaP.textContent = "📁 Nova Pasta";
-  bNovaP.onclick = function () {
-    pedirTexto("Nome da Nova Pasta (Artista):", "", function (nomeNovaPasta) {
-      var limpo = nomeNovaPasta.replace(/[^a-zA-Z0-9À-ÿ _-]/g, "").trim();
-      if (!limpo) return;
-      dir.getDirectory(limpo, { create: true }, function () {
-        navPasta(url);
-      }, function () {
-        mostrarAvisoFeito("Não foi possível criar a pasta.", "Atenção!");
-      });
-    });
-  };
-  var b3 = document.createElement("button");
-  b3.type = "button";
-  b3.className = "azul";
-  b3.textContent = "X";
-  b3.onclick = function () { document.getElementById("btnHome").onclick(); };
-  var inf = document.createElement("div");
-  inf.className = "url-txt";
-  inf.textContent = decodeURIComponent(url.replace("file://", "").replace("winfs://", ""));
-  cab.appendChild(b1); cab.appendChild(b2); cab.appendChild(bNovaP); cab.appendChild(b3); cab.appendChild(inf);
+
+  var bAntP = document.createElement("button"); bAntP.type = "button"; bAntP.className = "azul"; bAntP.textContent = "◀";
+  var lblPos = document.createElement("span"); lblPos.style.fontSize = "12px"; lblPos.style.fontWeight = "bold";
+  var bProxP = document.createElement("button"); bProxP.type = "button"; bProxP.className = "azul"; bProxP.textContent = "▶";
+
+  function atualizarDesenho() {
+    if (!lista) {
+      areaSvg.innerHTML = "<p style='font-size:13px; padding:16px 0;'>Diagrama não mapeado para este acorde composto.<br>Use a tônica <b>" + acordeTxt.charAt(0) + "</b> como referência.</p>";
+      navPos.style.display = "none";
+      return;
+    }
+    areaSvg.innerHTML = desenharSvgBraco(lista[idxPos]);
+    if (lista.length > 1) {
+      navPos.style.display = "flex";
+      lblPos.textContent = "Posição " + (idxPos + 1) + "/" + lista.length;
+    } else {
+      navPos.style.display = "none";
+    }
+  }
+
+  bAntP.onclick = function () { if (lista) { idxPos = (idxPos - 1 + lista.length) % lista.length; atualizarDesenho(); } };
+  bProxP.onclick = function () { if (lista) { idxPos = (idxPos + 1) % lista.length; atualizarDesenho(); } };
+  navPos.appendChild(bAntP); navPos.appendChild(lblPos); navPos.appendChild(bProxP);
+  box.appendChild(navPos);
+
+  var bFecharAc = document.createElement("button");
+  bFecharAc.type = "button"; bFecharAc.className = "verde"; bFecharAc.style.width = "100%"; bFecharAc.style.marginTop = "10px";
+  bFecharAc.textContent = "Fechar";
+  bFecharAc.onclick = function () { if (fundo.parentNode) fundo.parentNode.removeChild(fundo); };
+  box.appendChild(bFecharAc);
+
+  fundo.appendChild(box);
+  document.body.appendChild(fundo);
+  atualizarDesenho();
 }
+
 
 bAntP.onclick = function () { if (lista) { idxPos = (idxPos - 1 + lista.length) % lista.length; atualizarDesenho(); } };
 bProxP.onclick = function () { if (lista) { idxPos = (idxPos + 1) % lista.length; atualizarDesenho(); } };

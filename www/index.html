@@ -1,12 +1,10 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html>
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Acústica Pro</title>
-    <script src="cordova.js"></script>
-    <script src="pdf.js"></script>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
+    <title>Acustica Pro</title>
     <style>
         * {
             box-sizing: border-box;
@@ -14,372 +12,366 @@
 
         body {
             margin: 0;
-            font-family: sans-serif;
-            background: #efe8de;
+            padding: 6px;
+            font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+            background: #f4efe6;
             color: #2c1e16;
             text-align: center;
+            transition: background 0.25s, color 0.25s;
         }
 
-        body.noite {
-            background: #14100e;
-            color: #f3e9dc;
+        .box {
+            background: #fdfbf7;
+            border: 1px solid #d7ccc8;
+            padding: 6px;
+            border-radius: 8px;
+            margin-bottom: 6px;
+            box-shadow: 0 2px 5px rgba(44, 30, 22, 0.08);
         }
 
-        .topo {
-            background: linear-gradient(135deg, #3e2723, #5d4037);
-            color: #ffca28;
-            padding: 8px 6px;
+        #topoApp {
+            background: linear-gradient(135deg, #3e2723 0%, #5d4037 100%);
+            border: 1px solid #ffb300;
+            color: #fff8e1;
+            text-align: left;
             display: flex;
-            justify-content: space-between;
+            flex-wrap: wrap;
             align-items: center;
             gap: 4px;
-            flex-wrap: wrap;
-            border-bottom: 3px solid #ffb300;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
         }
 
-        body.noite .topo {
-            background: #1e1714;
-            border-bottom-color: #d87d2a;
+        .linha {
+            margin-bottom: 4px;
         }
 
         button {
-            background: #fff8e1;
-            color: #4e342e;
-            border: 1px solid #d7ccc8;
-            padding: 7px 8px;
-            border-radius: 6px;
+            padding: 7px 10px;
+            margin: 2px;
+            font-size: 13px;
             font-weight: bold;
-            font-size: 12px;
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
-        }
-
-        button:active {
-            transform: scale(0.97);
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
         }
 
         .azul {
             background: #6d4c41;
             color: #fff8e1;
-            border-color: #5d4037;
+            border: 1px solid #8d6e63;
         }
 
         .verde {
-            background: #d87d2a;
-            color: #fff;
-            border-color: #b86214;
+            background: #2e7d32;
+            color: #ffffff;
         }
 
         .laranja {
-            background: #ffb300;
-            color: #2c1e16;
-            border-color: #ffa000;
+            background: #d87d2a;
+            color: #ffffff;
         }
 
         .vermelho {
             background: #b71c1c;
-            color: #fff;
-            border-color: #7f0000;
-        }
-
-        .box {
-            display: none;
-            background: #fdfbf7;
-            padding: 7px;
-            margin: 5px;
-            border-radius: 10px;
-            border: 1px solid #dfd3c3;
-            box-shadow: 0 2px 5px rgba(62, 39, 35, 0.08);
-        }
-
-        body.noite .box {
-            background: #1f1916;
-            border-color: #3a2e28;
-        }
-
-        .linha {
-            margin: 4px 0;
-            display: flex;
-            justify-content: center;
-            gap: 5px;
-            flex-wrap: wrap;
-            align-items: center;
+            color: #ffffff;
         }
 
         input,
         select {
-            padding: 6px;
-            border-radius: 6px;
-            border: 1px solid #bcaaa4;
+            padding: 7px;
             font-size: 13px;
-            background: #fff;
+            border: 1px solid #bcaaa4;
+            border-radius: 6px;
+            background: #ffffff;
             color: #2c1e16;
         }
 
-        input[type="number"] {
-            width: 50px;
-            text-align: center;
-        }
-
-        body.noite input,
-        body.noite textarea,
-        body.noite select {
-            background: #2b221e;
-            color: #f3e9dc;
-            border-color: #4e3d35;
-        }
-
-        #aviso {
-            margin: 8px;
-            padding: 10px;
-            background: #fff3cd;
-            color: #6d4c41;
-            border: 1px solid #ffe082;
-            border-radius: 8px;
-            font-size: 13px;
-            font-weight: bold;
-        }
-
-        body.noite #aviso {
-            background: #2b2118;
-            color: #ffd54f;
-            border-color: #5d4037;
-        }
-
-        #explorador,
-        #painelSetlist {
-            display: none;
-            margin: 7px;
-            background: #fdfbf7;
-            border-radius: 10px;
-            padding: 10px;
-            text-align: left;
-            max-height: 82vh;
-            overflow-y: scroll;
-            border: 1px solid #d7ccc8;
-        }
-
-        body.noite #explorador,
-        body.noite #painelSetlist {
-            background: #1f1916;
-            border-color: #3a2e28;
-        }
-
-        .cab-exp {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding-bottom: 8px;
-            border-bottom: 2px solid #d87d2a;
-            margin-bottom: 8px;
-            gap: 5px;
-            flex-wrap: wrap;
-        }
-
-        .url-txt {
-            font-size: 11px;
-            color: #795548;
-            word-break: break-all;
-            width: 100%;
-        }
-
-        body.noite .url-txt {
-            color: #bcaaa4;
-        }
-
-        .item {
-            padding: 10px 6px;
-            border-bottom: 1px solid #eee4d7;
+        #titulo {
             font-size: 14px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 6px;
-        }
-
-        body.noite .item {
-            border-bottom-color: #2e2520;
-        }
-
-        .item-nome {
-            flex: 1;
-            word-break: break-word;
-            cursor: pointer;
-        }
-
-        .acoes-item {
-            display: flex;
-            gap: 4px;
-            flex-shrink: 0;
-        }
-
-        .pasta {
             font-weight: bold;
-            color: #6d4c41;
+            color: #ffe082;
+            margin-left: auto;
+            padding-right: 4px;
         }
 
-        body.noite .pasta {
-            color: #ffca28;
-        }
-
-        /* Barra de navegação do Setlist Ativo */
         #barraSetlistAtivo {
             display: none;
-            background: #3e2723;
-            color: #ffca28;
-            padding: 6px 8px;
-            font-size: 12px;
+            background: #ffe082;
+            color: #3e2723;
+            border: 1px solid #ffb300;
+            padding: 6px;
+            border-radius: 8px;
+            margin-bottom: 6px;
             justify-content: space-between;
             align-items: center;
-            gap: 5px;
-            border-bottom: 1px solid #ffb300;
+            font-weight: bold;
         }
 
-        /* Led do Metrônomo */
-        #ledBpm {
-            display: inline-block;
-            width: 14px;
-            height: 14px;
-            border-radius: 50%;
-            background: #8d6e63;
-            vertical-align: middle;
-            border: 1px solid #fff;
-        }
-
-        #ledBpm.batida {
-            background: #ffab00;
-            box-shadow: 0 0 8px #ffab00;
-        }
-
-        #caixaCanvas,
-        #areaTxt {
-            display: none;
+        #caixaCanvas {
             width: 100%;
-            overflow: scroll;
-            -webkit-overflow-scrolling: touch;
-            padding: 5px;
-        }
-
-        #areaTxt {
-            text-align: left;
+            height: 410px;
+            overflow: auto;
+            background: #d7ccc8;
+            border: 1px solid #a1887f;
+            border-radius: 8px;
         }
 
         canvas {
             display: block;
-            margin: 0 auto;
-            background: #fff;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+            margin: 4px auto;
+            background: #ffffff;
+        }
+
+        #areaTxt {
+            display: none;
+            width: 100%;
+            height: 410px;
+            overflow: auto;
+            background: #fffdf9;
+            border: 1px solid #d7ccc8;
+            border-radius: 8px;
+            text-align: left;
+            padding: 12px;
         }
 
         #leitorTxt {
-            font-family: "Courier New", Courier, monospace;
-            white-space: pre;
-            background: #fdfbf7;
-            color: #1f1610;
-            padding: 14px;
-            border-radius: 10px;
+            font-family: 'Courier New', Courier, monospace;
             font-size: 16px;
-            line-height: 1.48;
+            line-height: 1.45;
+            white-space: pre;
             margin: 0;
-            border: 1px solid #e6dccf;
         }
 
-        body.noite #leitorTxt {
-            background: #181311;
-            color: #f5ebe0;
-            border-color: #332822;
+        #leitorTxt b {
+            cursor: pointer;
+            text-decoration: underline dotted;
         }
 
         #editorTxt {
             display: none;
             width: 100%;
             height: 68vh;
-            font-family: "Courier New", Courier, monospace;
+            font-family: 'Courier New', Courier, monospace;
             font-size: 15px;
-            line-height: 1.45;
-            padding: 12px;
-            border-radius: 10px;
-            border: 2px solid #d87d2a;
-            white-space: pre;
-            overflow: scroll;
+            line-height: 1.4;
+            border: 1px solid #d87d2a;
+            border-radius: 6px;
+            padding: 8px;
+            background: #fffdf9;
+            color: #2c1e16;
         }
 
-        body.tela-cheia .topo,
-        body.tela-cheia .box,
+        #aviso {
+            padding: 14px;
+            font-size: 14px;
+            color: #5d4037;
+            font-weight: bold;
+        }
+
+        #barraPdf,
+        #barraTxt,
+        #barraRolar {
+            display: none;
+        }
+
+        #explorador,
+        #painelSetlist,
+        #painelBkp,
+        #painelConfig {
+            display: none;
+            text-align: left;
+            max-height: 82vh;
+            overflow: auto;
+        }
+
+        .cab-exp {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 4px;
+            background: #efe6d8;
+            padding: 6px;
+            border-radius: 6px;
+            margin-bottom: 6px;
+            border: 1px solid #d7ccc8;
+        }
+
+        .item {
+            padding: 10px 6px;
+            border-bottom: 1px solid #e0d6c8;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .item-nome {
+            flex: 1;
+            font-size: 14px;
+            cursor: pointer;
+            word-break: break-word;
+        }
+
+        .pasta {
+            font-weight: bold;
+            color: #8d4004;
+        }
+
+        .url-txt {
+            font-size: 11px;
+            color: #795548;
+            display: block;
+        }
+
+        .acoes-item {
+            display: flex;
+            gap: 4px;
+        }
+
+        .led-bpm {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #555;
+            vertical-align: middle;
+            margin-left: 4px;
+        }
+
+        .led-bpm.batida {
+            background: #ffb300;
+            box-shadow: 0 0 8px #ffb300;
+        }
+
+        body.noite {
+            background: #14110f;
+            color: #f3e9dc;
+        }
+
+        body.noite .box {
+            background: #1f1916;
+            border-color: #3e2723;
+        }
+
+        body.noite #topoApp {
+            background: linear-gradient(135deg, #26140e 0%, #3e2723 100%);
+            border-color: #d87d2a;
+        }
+
+        body.noite #areaTxt,
+        body.noite #editorTxt {
+            background: #1a1512;
+            color: #f3e9dc;
+            border-color: #4e342e;
+        }
+
+        body.noite #caixaCanvas {
+            background: #0d0b0a;
+            border-color: #3e2723;
+        }
+
+        body.noite .cab-exp {
+            background: #2c221e;
+            border-color: #4e342e;
+        }
+
+        body.noite .pasta {
+            color: #ffb300;
+        }
+
+        body.noite .item {
+            border-bottom-color: #3e2723;
+        }
+
+        body.noite #aviso {
+            color: #d7ccc8;
+        }
+
+        body.noite input,
+        body.noite select {
+            background: #2c221e;
+            color: #f3e9dc;
+            border-color: #5d4037;
+        }
+
+        body.tela-cheia {
+            padding: 0;
+        }
+
+        body.tela-cheia #topoApp,
+        body.tela-cheia #barraSetlistAtivo,
+        body.tela-cheia #barraPdf,
+        body.tela-cheia #barraTxt,
+        body.tela-cheia #barraRolar,
         body.tela-cheia #explorador,
         body.tela-cheia #painelSetlist,
-        body.tela-cheia #barraSetlistAtivo {
+        body.tela-cheia #painelBkp,
+        body.tela-cheia #painelConfig {
             display: none !important;
+        }
+
+        body.tela-cheia #caixaCanvas,
+        body.tela-cheia #areaTxt {
+            border: none;
+            border-radius: 0;
+            margin: 0;
         }
     </style>
 </head>
 
 <body>
-    <div class="topo" id="topoApp">
-        <button type="button" id="btnHome" class="laranja" style="font-size:12px;">🏠 Inicio</button>
-        <span id="titulo"
-            style="font-weight:bold; font-size:12px; max-width:95px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Acústica
-            Pro</span>
-        <div id="topoApp" class="box">
-            <button type="button" class="azul" id="btnHome" title="Tela Inicial">🏠 Inicio</button>
-            <button type="button" class="laranja" id="btnLocais" title="Explorar Pastas e Cifras">📂 Pastas</button>
-            <button type="button" class="verde" id="btnSetlist" title="Gerenciar Repertórios / Setlists">📋
-                Setlist</button>
-            <button type="button" class="azul" id="btnNovoTxt" title="Criar Nova Cifra">➕ Cifra</button>
-            <button type="button" class="azul" id="btnBkpMenu" title="Backup e Restauração">💾</button>
-            <button type="button" class="azul" id="btnConfigMenu"
-                title="Configurações de Repositório e Backup">⚙️</button>
-            <button type="button" class="azul" id="btnAbrir" title="Abrir arquivo externo (Drive / Sistema)">☁️</button>
-            <button type="button" class="azul" id="btnNoite" title="Alternar Modo Dia / Modo Noite">🌙</button>
-            <span id="titulo">Acustica</span>
-        </div>
+    <div id="topoApp" class="box">
+        <button type="button" class="azul" id="btnHome" title="Tela Inicial">🏠 Inicio</button>
+        <button type="button" class="laranja" id="btnLocais" title="Explorar Pastas e Cifras">📂 Pastas</button>
+        <button type="button" class="verde" id="btnSetlist" title="Gerenciar Repertórios / Setlists">📋 Setlist</button>
+        <button type="button" class="azul" id="btnNovoTxt" title="Criar Nova Cifra">➕ Cifra</button>
+        <button type="button" class="azul" id="btnBkpMenu" title="Backup e Restauração">💾</button>
+        <button type="button" class="azul" id="btnConfigMenu" title="Configurações de Repositório e Backup">⚙️</button>
+        <button type="button" class="azul" id="btnAbrir" title="Abrir arquivo externo (Drive / Sistema)">☁️</button>
+        <button type="button" class="azul" id="btnNoite" title="Alternar Modo Dia / Modo Noite">🌙</button>
+        <span id="titulo">Acustica</span>
     </div>
 
-    <input type="file" id="seletor" accept=".pdf,.txt,.json,application/pdf,text/plain,application/json" hidden>
-    <input type="file" id="seletorBkp" accept=".json,application/json" hidden>
-
-    <!-- Barra de Repertório Ativo -->
     <div id="barraSetlistAtivo">
-        <button type="button" id="btnSetAnt">Ant.</button>
-        <span id="infoSetAtivo"
-            style="font-weight:bold; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Setlist</span>
+        <button type="button" class="azul" id="btnSetAnt">◀ Ant.</button>
+        <span id="infoSetAtivo">Setlist</span>
         <div>
-            <button type="button" id="btnSetProx">Prox.</button>
+            <button type="button" class="azul" id="btnSetProx">Prox. ▶</button>
             <button type="button" class="vermelho" id="btnSairSet">Sair</button>
         </div>
     </div>
 
-    <input type="file" id="seletor" accept=".pdf,.txt,.json,application/pdf,text/plain,application/json" hidden>
-    <input type="file" id="seletorBkp" accept=".json,application/json" hidden>
-    <div id="aviso">Carregando...</div>
-    <div id="explorador"></div>
+    <input type="file" id="seletor" accept=".pdf,.txt,application/pdf,text/plain" style="display:none">
+    <input type="file" id="seletorBkp" accept=".json,application/json" style="display:none">
 
-    <!-- Painel de Repertórios / Setlists -->
-    <div id="painelSetlist">
+    <div id="explorador" class="box"></div>
+
+    <div id="painelSetlist" class="box">
         <div class="cab-exp">
-            <strong>📋 Meus Repertorios (Setlists)</strong>
+            <strong>📋 Meus Setlists / Repertórios</strong>
             <button type="button" class="azul" id="btnFecharSet">X</button>
         </div>
-        <div class="linha" style="justify-content:flex-start; margin-bottom:8px;">
-            <input type="text" id="novoNomeSet" placeholder="Ex: Show Sabado" style="flex:1;">
-            <button type="button" class="verde" id="btnCriarSet">➕ Criar</button>
+        <div class="linha" style="display:flex; gap:6px; margin-bottom:8px;">
+            <input type="text" id="novoNomeSet" placeholder="Nome do repertorio (ex: Show Sabado)" style="flex:1;">
+            <button type="button" class="verde" id="btnCriarSet">Criar</button>
         </div>
         <div id="conteudoSetlist"></div>
     </div>
 
-    <!-- Painel Backup & Restauração -->
     <div id="painelBkp" class="box">
-        <div style="font-weight:bold; margin-bottom:6px;">Backup & Restauracao (Cifras, Setlists e Ajustes)</div>
-        <div class="linha">
-            <button type="button" class="verde" id="btnExportarBkp" style="width:100%; margin-bottom:8px;">📤 Salvar
-                Backup</button>
-            <button type="button" class="laranja" id="btnImportarBkp">📥 Restaurar Backup (.json)</button>
+        <div class="cab-exp">
+            <strong>💾 Backup & Restauração</strong>
             <button type="button" class="azul" id="btnFecharBkp">X</button>
         </div>
+        <p style="font-size:12px; margin-top:0;">Salve suas cifras, repertórios e ajustes em um arquivo único ou
+            restaure de um backup anterior:</p>
+        <button type="button" class="verde" id="btnExportarBkp" style="width:100%; margin-bottom:8px;">📤 Salvar
+            Backup</button>
+        <button type="button" class="laranja" id="btnImportarBkp" style="width:100%;">📥 Restaurar Backup
+            (.json)</button>
     </div>
 
-    <!-- Painel de Configurações -->
-    <div id="painelConfig" class="box" style="display:none; text-align:left;">
+    <div id="painelConfig" class="box">
         <div class="cab-exp">
             <strong>⚙️ Configurações de Pastas</strong>
             <button type="button" class="azul" id="btnFecharConfig">X</button>
@@ -403,20 +395,19 @@
         <button type="button" class="verde" id="btnSalvarConfig" style="width:100%;">💾 Salvar Configurações</button>
     </div>
 
-
-
     <div id="barraPdf" class="box">
         <div class="linha">
             <button type="button" class="azul" id="ant">◀ Ant.</button>
-            <span id="pagInfo" style="font-weight:bold;">1 / 1</span>
+            <strong id="pagInfo">0 / 0</strong>
             <button type="button" class="azul" id="prox">Prox. ▶</button>
-            <input type="number" id="numPag" min="1" placeholder="Pag">
-            <button type="button" class="azul" id="ir">Ir</button>
+            <input type="number" id="numPag" min="1" placeholder="Pag" style="width:55px;">
+            <button type="button" class="verde" id="ir">Ir</button>
         </div>
         <div class="linha">
             <button type="button" class="azul" id="zMenos">Zoom -</button>
-            <span id="zInfo">100%</span>
+            <strong id="zInfo">100%</strong>
             <button type="button" class="azul" id="zMais">Zoom +</button>
+            <button type="button" class="azul" id="ajustar">Ajustar</button>
             <button type="button" class="azul" id="ajustar">Ajustar</button>
             <button type="button" class="azul" id="girar">Girar</button>
             <button type="button" class="vermelho" id="btnVideoPdf"
@@ -426,7 +417,7 @@
 
     <div id="barraTxt" class="box">
         <div class="linha">
-            <input type="text" id="nomeTxt" placeholder="Nome da musica.txt" style="width:145px;">
+            <input type="text" id="nomeTxt" placeholder="Nome da musica.txt" style="width:130px;">
             <button type="button" class="laranja" id="btnEditarTxt">✏️ Editar</button>
             <button type="button" class="verde" id="btnSalvarTxt" style="display:none;">💾 Salvar</button>
             <button type="button" class="azul" id="btnAddSetAtual">➕ Setlist</button>
@@ -436,62 +427,50 @@
         </div>
         <div class="linha">
             <button type="button" class="azul" id="tomMenos">Tom -</button>
-            <span id="infoTom" style="font-weight:bold; font-size:13px;">0</span>
+            <strong id="infoTom">0</strong>
             <button type="button" class="azul" id="tomMais">Tom +</button>
             <button type="button" class="azul" id="txtMenor">A-</button>
-            <span id="infoFonte" style="font-size:12px;">16px</span>
+            <strong id="infoFonte">16px</strong>
             <button type="button" class="azul" id="txtMaior">A+</button>
             <select id="corAcorde">
-                <option value="#d87d2a">Âmbar</option>
+                <option value="#d87d2a">Ambar</option>
                 <option value="#e65100">Laranja</option>
-                <option value="#1565c0">Azul</option>
+                <option value="#0277bd">Azul</option>
                 <option value="#2e7d32">Verde</option>
                 <option value="#c62828">Vermelho</option>
-                <option value="#ffd600">Amarelo</option>
+                <option value="#fbc02d">Amarelo</option>
             </select>
         </div>
-        <div id="linhaArtista" class="linha" style="display:none; margin-top:4px;">
-            <input type="text" id="artistaTxt" placeholder="Artista / Pasta (opcional)" style="width:160px;">
-            <div id="linhaLocSub" class="linha" style="display:none; margin-top:4px;">
-                <input type="text" id="artistaTxt" placeholder="Artista / Pasta (opcional)" style="width:155px;">
-                <input type="text" id="inpLocTxt" placeholder="Localizar (ex: G7M)" style="width:110px;">
-                <input type="text" id="inpSubTxt" placeholder="Substituir (ex: G7+)" style="width:115px;">
-                <button type="button" class="laranja" id="btnSubTxt" title="Substituir todas as ocorrências na cifra">🔁
-                    Substituir</button>
-                <button type="button" class="azul" id="btnBuscarCifraWeb"
-                    title="Buscar cifra na internet pelo nome da música">🔍 Buscar Cifra</button>
-            </div>
-            <input type="text" id="inpLocTxt" placeholder="Localizar (ex: G7M)" style="width:110px;">
-            <input type="text" id="inpSubTxt" placeholder="Substituir (ex: G7+)" style="width:115px;">
-            <button type="button" class="laranja" id="btnSubTxt" title="Substituir todas as ocorrências na cifra">🔁
+        <div id="linhaLocSub" class="linha" style="display:none; margin-top:4px;">
+            <input type="text" id="artistaTxt" placeholder="Artista / Pasta (opcional)" style="width:150px;">
+            <input type="text" id="inpLocTxt" placeholder="Localizar (ex: G7M)" style="width:105px;">
+            <input type="text" id="inpSubTxt" placeholder="Substituir (ex: G7+)" style="width:105px;">
+            <button type="button" class="laranja" id="btnSubTxt" title="Substituir todas as ocorrências">🔁
                 Substituir</button>
+            <button type="button" class="azul" id="btnBuscarCifraWeb"
+                title="Buscar cifra na internet pelo nome da música">🔍 Buscar Cifra</button>
         </div>
-
     </div>
 
-    <!-- Barra Unificada de Rolagem + Metrônomo BPM -->
     <div id="barraRolar" class="box">
-        <div class="linha">
-            <label style="font-size:12px; font-weight:bold;">Vel:</label>
-            <input type="number" id="velRolar" min="1" max="10" value="2" style="width:42px;">
-            <button type="button" class="verde" id="btnRolar">▶ Rolar</button>
-            <span style="border-left:1px solid #ccc; height:18px; margin:0 2px;"></span>
-            <label style="font-size:12px; font-weight:bold;">BPM:</label>
-            <input type="number" id="inputBpm" min="40" max="240" value="90" style="width:48px;">
-            <button type="button" class="azul" id="btnBpm">Play</button>
-            <span id="ledBpm"></span>
-
-
-        </div>
+        <span>Vel: </span><input type="number" id="velRolar" value="2" min="1" max="10" style="width:45px;">
+        <button type="button" class="verde" id="btnRolar">▶ Rolar</button>
+        <span style="margin-left:6px;">| BPM: </span><input type="number" id="inputBpm" value="90" min="40" max="240"
+            style="width:52px;">
+        <button type="button" class="laranja" id="btnBpm">Play</button>
+        <span id="ledBpm" class="led-bpm"></span>
+        <span style="font-size:11px; margin-left:4px;">(2x tela p/ sair)</span>
     </div>
+
+    <div id="aviso">Carregando...</div>
     <div id="caixaCanvas"><canvas id="folha"></canvas></div>
     <div id="areaTxt">
-        <pre id="leitorTxt"></pre>
-        <textarea id="editorTxt" spellcheck="false"></textarea>
+        <pre id="leitorTxt"></pre><textarea id="editorTxt"></textarea>
     </div>
 
-    <script src="app.js?v=15"></script>
-
+    <script src="cordova.js"></script>
+    <script src="pdf.js"></script>
+    <script src="app.js?v=17"></script>
 </body>
 
 </html>
