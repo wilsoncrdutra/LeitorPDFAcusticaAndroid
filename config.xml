@@ -5,6 +5,9 @@
     <content src="index.html" />
     <preference name="android-minSdkVersion" value="22" />
     <preference name="android-targetSdkVersion" value="28" />
+    <preference name="AndroidInsecureFileModeEnabled" value="true" />
+    <preference name="loadUrlTimeoutValue" value="70000" />
+
     <platform name="android">
         <icon src="res/icon.png" />
         <config-file parent="/*" target="AndroidManifest.xml">
