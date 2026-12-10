@@ -486,7 +486,7 @@ function mostrarDiagramaAcorde(acordeTxt) {
 
 
   //navPos.appendChild(bAntP); navPos.appendChild(lblPos); navPos.appendChild(bProxP);
-  box.appendChild(navPos);
+  //box.appendChild(navPos);
 
   var bFecharAc = document.createElement("button");
   bFecharAc.type = "button"; bFecharAc.className = "verde"; bFecharAc.style.width = "100%"; bFecharAc.style.marginTop = "10px";
@@ -501,7 +501,7 @@ function mostrarDiagramaAcorde(acordeTxt) {
 
 
 //bAntP.onclick = function () { if (lista) { idxPos = (idxPos - 1 + lista.length) % lista.length; atualizarDesenho(); } };
-bProxP.onclick = function () { if (lista) { idxPos = (idxPos + 1) % lista.length; atualizarDesenho(); } };
+//bProxP.onclick = function () { if (lista) { idxPos = (idxPos + 1) % lista.length; atualizarDesenho(); } };
 
 
 
