@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog } = require("electron");
 const path = require("path");
 const fs = require("fs");
 
@@ -67,6 +67,12 @@ ipcMain.on("fs-unlink", (e, filePath) => {
     try { fs.unlinkSync(filePath); e.returnValue = { ok: true }; }
     catch (err) { e.returnValue = { ok: false, err: err.message }; }
 });
+
+ipcMain.on("win-escolher-pasta", (e) => {
+    const res = dialog.showOpenDialogSync({ properties: ["openDirectory", "createDirectory"] });
+    e.returnValue = (res && res.length > 0) ? res[0] : null;
+});
+
 
 app.whenReady().then(criarJanela);
 app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });

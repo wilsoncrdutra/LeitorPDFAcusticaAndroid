@@ -113,3 +113,8 @@ window.resolveLocalFileSystemURL = function (url, cb, errCb) {
     if (fileCheck.ok) { cb(makeFileEntry(fsPath)); return; }
     if (errCb) errCb();
 };
+
+window.escolherPastaWindows = function () {
+    return ipcRenderer.sendSync("win-escolher-pasta");
+};
+window.isDesktopWindows = true;
